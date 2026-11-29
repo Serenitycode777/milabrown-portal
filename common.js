@@ -137,6 +137,7 @@ window.S = (function () {
   };
 
   // Blog pictures live in the public "blog" storage bucket
+  const shopImg = (path) => !path ? "" : /^(https?:|data:|blob:)/.test(path) ? path : SB_URL + "/storage/v1/object/public/shop/" + String(path).split("/").map(encodeURIComponent).join("/");
   const blogImg = (path) => !path ? "" : /^(https?:|data:|blob:)/.test(path) ? path : SB_URL + "/storage/v1/object/public/blog/" + String(path).split("/").map(encodeURIComponent).join("/");
 
   // Article text is formatted HTML from the admin editor; keep only safe tags and attributes before showing it
@@ -160,5 +161,5 @@ window.S = (function () {
     return tpl.innerHTML;
   }
 
-  return { DEMO, sb, withTimeout, esc, fmtDate, today, toast, fileUrl, flower, sendLink, DEMO_DATA, setLang, getLang, blogImg, cleanHtml };
+  return { DEMO, sb, withTimeout, esc, fmtDate, today, toast, fileUrl, flower, sendLink, DEMO_DATA, setLang, getLang, blogImg, shopImg, cleanHtml };
 })();
