@@ -50,7 +50,7 @@
 
 <script>
 (function () {
-  const { DEMO, sb, esc, fmtDate, toast, fileUrl, flower, sendLink, DEMO_DATA, blogImg, cleanHtml } = S;
+  const { DEMO, sb, esc, fmtDate, toast, fileUrl, flower, sendLink, DEMO_DATA, blogImg, shopImg, cleanHtml } = S;
   const $ = (id) => document.getElementById(id);
   const INVITE_URL = "https://supabase.com/dashboard/project/sldavkemqnsruvgghnbm/auth/users";
   const MODS = ["VedaPulse diagnostics", "Vedic Astrology (Jyotish)", "Coaching & mastermind", "Ayurveda", "Kundalini Yoga", "Sadhu Board", "Amethyst Mat + Photon Therapy", "Infrared Sauna", "Breathwork & pranayama", "Meditation", "Sound Healing Bath", "Aromatherapy", "Nature Bathing", "Sacred Geometry art"];
@@ -60,7 +60,7 @@
   let tab = "requests", sel = null, draft = null, editing = {}, reqFilter = "new", cliFilter = "all", arcFilter = "all", libAud = "all", libWho = "", emFilter = "all", emBox = "inbox", inboxState = DEMO ? "ok" : "";
   const qs = { requests: "", clients: "", archive: "", emails: "", crm: "" };
   let bookSvc = "", bookWho = "", bookEmail = "";
-  const DB = { inquiries: [], milabrownclients: [], profiles: [], modalities: [], library_items: [], retreats: [], client_services: [], protocols: [], retreat_attendance: [], email_log: [], email_inbox: [], bookings: [], articles: [], crm_contacts: [] };
+  const DB = { inquiries: [], milabrownclients: [], profiles: [], modalities: [], library_items: [], retreats: [], client_services: [], protocols: [], retreat_attendance: [], email_log: [], email_inbox: [], bookings: [], articles: [], crm_contacts: [], products: [] };
   const PORTAL_TABLES = ["client_services", "protocols", "retreat_attendance"];
   const bucketOf = (table) => table === "protocols" ? "protocols" : "library";
   // A client's documents are library items shared only with them: same rows, shown on the client page
@@ -115,6 +115,23 @@
       { k: "excerpt_ru", t: "textarea", l: "Краткое описание · Short summary", wide: true },
       { k: "body_ru", t: "rte", l: "Статья · Article", wide: true },
       { k: "links_ru", t: "links", l: "Ссылки в конце статьи · Links at the end", wide: true },
+    ],
+    products: [
+      { k: "name", t: "text", l: "Product name", req: true, wide: true },
+      { k: "name_ru", t: "text", l: "Название по-русски (optional)", wide: true },
+      { k: "category", t: "select", l: "Category", o: () => SHOP_CATS.map(([v, n]) => [v, n]) },
+      { k: "price", t: "number", l: "Price, $", req: true },
+      { k: "compare_at", t: "number", l: "Old price, $ (shows a Sale badge)" },
+      { k: "sort", t: "number", l: "Order in the shop (1 = first)" },
+      { k: "buy_url", t: "url", l: "Payment link (Stripe or Mindbody), opens when a client clicks Buy", wide: true },
+      { k: "mindbody_id", t: "text", l: "Mindbody product ID (optional, for your records)" },
+      { k: "tags", t: "text", l: "Search words (optional), e.g. lavender, sleep" },
+      { k: "image_path", t: "file", l: "Photo (square or 4:3, JPG/PNG/WebP)", bucket: "shop", accept: "image/*", img: true, wide: true },
+      { k: "description", t: "textarea", l: "Description", wide: true },
+      { k: "description_ru", t: "textarea", l: "Описание по-русски (optional)", wide: true },
+      { k: "published", t: "check", l: "Visible in the shop", d: true },
+      { k: "in_stock", t: "check", l: "In stock", d: true },
+      { k: "featured", t: "check", l: "Mila's pick (shown first, gold badge)" },
     ],
     client_docs: [
       { k: "title", t: "text", l: "Title", req: true, wide: true },
@@ -176,7 +193,7 @@
     if (f.t === "textarea") return `<label${w} for="${id}">${f.l}<textarea id="${id}">${esc(val)}</textarea></label>`;
     if (f.t === "select") { const o = typeof f.o === "function" ? f.o() : f.o; return `<label${w} for="${id}">${f.l}<select id="${id}">${o.map(([a, b]) => `<option value="${esc(a)}" ${String(val) === String(a) ? "selected" : ""}>${esc(b)}</option>`).join("")}</select></label>`; }
     if (f.t === "list") return `<label${w} for="${id}">${f.l}<input id="${id}" list="${id}-dl" value="${esc(val)}"><datalist id="${id}-dl">${f.src().map((x) => `<option value="${esc(x)}">`).join("")}</datalist></label>`;
-    if (f.t === "file") return `<label${w} for="${id}">${f.l}${val ? ` <span class="small muted" style="text-transform:none;letter-spacing:0">current: ${esc(String(val).split("/").pop())}</span>` : ""}${val && f.img ? `<img class="blog-thumb" src="${esc(blogImg(val))}" alt="">` : ""}<input id="${id}" type="file"${f.accept ? ` accept="${f.accept}"` : ""}></label>`;
+    if (f.t === "file") return `<label${w} for="${id}">${f.l}${val ? ` <span class="small muted" style="text-transform:none;letter-spacing:0">current: ${esc(String(val).split("/").pop())}</span>` : ""}${val && f.img ? `<img class="blog-thumb" src="${esc((f.bucket === "shop" ? shopImg : blogImg)(val))}" alt="">` : ""}<input id="${id}" type="file"${f.accept ? ` accept="${f.accept}"` : ""}></label>`;
     if (f.t === "rte") return `<div class="rte-wrap wide"><span class="rte-label">${f.l}</span>${rteHtml(id, { article: true, html: val ? cleanHtml(val) : "" })}</div>`;
     if (f.t === "links") { const rows = Array.isArray(v) && v.length ? v : [{ label: "", url: "" }]; return `<fieldset class="multi wide links-ed" id="${id}"><legend>${f.l}</legend><div class="lrows">${rows.map(linkRow).join("")}</div><div><button class="btn ghost sm" type="button" data-addlink="${id}">+ Add a link</button></div></fieldset>`; }
     if (f.t === "audience") {
@@ -231,7 +248,7 @@
   async function loadAll() {
     if (DEMO) { if (!DB.profiles.length) demoData(); return; }
     const opt = (p) => p.then((r) => (r.error ? [] : r.data)); // old tables may be missing in a fresh project
-    const [inq, crm, p, m, l, r, em, inb, bk, ar, crmAll] = await Promise.all([
+    const [inq, crm, p, m, l, r, em, inb, bk, ar, crmAll, prodAll] = await Promise.all([
       opt(sb.from("inquiries").select("*").order("created_at", { ascending: false })),
       opt(sb.from("milabrownclients").select("*").order("created_at", { ascending: false })),
       q(sb.from("profiles").select("*").order("created_at", { ascending: false })),
@@ -243,8 +260,9 @@
       opt(sb.from("bookings").select("*").order("created_at", { ascending: false }).limit(50)),
       opt(sb.from("articles").select("*").order("published_on", { ascending: false }).order("created_at", { ascending: false })),
       loadCrm(),
+      opt(sb.from("products").select("*").order("sort", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false })),
     ]);
-    DB.crm_contacts = crmAll;
+    DB.crm_contacts = crmAll; DB.products = prodAll;
     Object.assign(DB, { inquiries: inq, milabrownclients: crm, profiles: p, modalities: m, library_items: l, retreats: r, email_log: em, email_inbox: inb, bookings: bk, articles: ar });
   }
   async function loadPortal(profileId) {
@@ -283,6 +301,8 @@
     ];
     DB.profiles = [{ id: "demo", email: "anna@example.com", full_name: "Anna Example", phone: "", language: "en", contact_pref: "whatsapp" }];
     DB.articles = d.articles || [];
+    DB.products = [{ id: "gift-100", created_at: "2026-11-29T10:00:00", name: "Gift Card · $100", name_ru: "Подарочный сертификат · $100", category: "gift-cards", price: 100, compare_at: null, sort: 1,
+      buy_url: "https://buy.stripe.com/dRm5kD2H47Ii1BHcpV5Ne0g", image_path: "https://milabrown.pro/gift-card.webp", description: "Give the gift of calm: a $100 gift card towards a private session with Mila.", published: true, in_stock: true, featured: true }];
     DB.crm_contacts = [
       { id: "k1", created_at: "2026-11-01T10:00:00", name: "Natalia Ivanova", email: "natalia@example.com", phone: "+1 919 555 0101", news: true, tags: "RUS, Serenity Moon" },
       { id: "k2", created_at: "2026-11-01T10:00:00", name: "Jessica Moore", email: "jessica@example.com", phone: "", news: true, tags: "ENG, Fest 2025" },
@@ -335,6 +355,11 @@
       if (!out.file_path && !files.file_path && !out.url && !out.body && !(row && (row.file_path || row.url))) throw new Error("Add a file, a link or the mantra text.");
       if (!row || !row.id) { out.client_ids = [profileId]; out.published = true; }
     }
+    if (table === "products") {
+      if (!(Number(out.price) >= 0) || out.price === null) throw new Error("Please add the price.");
+      if (out.compare_at !== null && out.compare_at !== undefined && !(Number(out.compare_at) > Number(out.price))) out.compare_at = null;
+      if (out.buy_url && !/^https:\/\//i.test(out.buy_url)) throw new Error("The payment link should start with https://");
+    }
     if (table === "articles") {
       if (!out.body && !out.body_ru) throw new Error("Please write the article text, in English or in Russian.");
       if (out.body && !out.title) throw new Error("Please add the English title.");
@@ -362,6 +387,7 @@
       await q(sb.from(realTable(table)).delete().eq("id", id));
       if (row && row.file_path) await sb.storage.from(bucketOf(table)).remove([row.file_path]);
       if (row && row.cover_path) await sb.storage.from("blog").remove([row.cover_path]);
+      if (table === "products" && row && row.image_path && !/^https?:/.test(row.image_path)) await sb.storage.from("shop").remove([row.image_path]);
       if (PORTAL_TABLES.includes(table)) await loadPortal(profileId); else await loadAll();
     }
     toast("Deleted"); render();
@@ -369,7 +395,7 @@
 
   // ---------- views ----------
   const NAV = [["requests", "Requests", '<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>'], ["clients", "Clients", '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>'],
-    ["library", "Library", '<path d="M5 4h4v16H5zM10 4h4v16h-4zM15.5 4.5l3.8 1-3.8 14.6-3.6-1"/>'], ["blog", "Blog", '<path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8 12h8M8 15.5h8M8 9h4"/>'], ["modalities", "Modalities", '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="8" r="4"/><circle cx="12" cy="16" r="4"/>'],
+    ["library", "Library", '<path d="M5 4h4v16H5zM10 4h4v16h-4zM15.5 4.5l3.8 1-3.8 14.6-3.6-1"/>'], ["blog", "Blog", '<path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8 12h8M8 15.5h8M8 9h4"/>'], ["shop", "Shop", '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'], ["modalities", "Modalities", '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="8" r="4"/><circle cx="12" cy="16" r="4"/>'],
     ["retreats", "Retreats", '<path d="M3 20h18M6 20l6-14 6 14M9.5 13h5"/>'], ["booking", "Booking", '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M8 14h3v3H8z"/>'], ["emails", "Emails", '<path d="M3 11.5 21 4l-7.5 18-2.5-7.5z"/><path d="m11 14.5 10-10.5"/>'], ["archive", "Archive", '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/>']];
   const head = (e, t, p) => `<div class="view-head"><p class="eyebrow">${e}</p><h2>${t}</h2>${p ? `<p class="muted">${p}</p>` : ""}</div>`;
   const chips = (name, cur, opts) => `<div class="filters" role="group">${opts.map(([v, t]) => `<button class="chip" type="button" data-chip="${name}" data-v="${v}" aria-pressed="${v === cur}">${t}</button>`).join("")}</div>`;
@@ -380,7 +406,7 @@
   function render() {
     const fresh = DB.inquiries.filter((r) => !r.archived && !r.contacted).length;
     $("nav").innerHTML = NAV.map(([k, t, ic]) => `<button type="button" data-tab="${k}" aria-current="${k === tab ? "page" : "false"}"><svg viewBox="0 0 24 24">${ic}</svg>${t}${k === "requests" && fresh ? `<span class="count badge-new">${fresh}</span>` : ""}${k === "emails" && unread() ? `<span class="count badge-new">${unread()}</span>` : ""}</button>`).join("");
-    $("view").innerHTML = ({ requests: vRequests, clients: vClients, library: vLibrary, blog: vBlog, modalities: vModalities, retreats: vRetreats, booking: vBooking, emails: vEmails, archive: vArchive })[tab]();
+    $("view").innerHTML = ({ requests: vRequests, clients: vClients, library: vLibrary, blog: vBlog, shop: vShop, modalities: vModalities, retreats: vRetreats, booking: vBooking, emails: vEmails, archive: vArchive })[tab]();
     if (tab === "booking" && $("mb-book-slot")) $("mb-book-slot").appendChild(bookForm());
   }
 
@@ -871,6 +897,34 @@
   const SUF = { en: "", ru: "_ru" };
   const hasTxt = (v) => !!(v && String(v).replace(/<[^>]+>/g, "").trim());
   const langPills = (r) => ["en", "ru"].map((c) => hasTxt(r["body" + SUF[c]]) ? `<span class="pill active">${c.toUpperCase()}</span>` : `<span class="pill">no ${c === "ru" ? "Russian" : "English"}</span>`).join(" ");
+  // ---------- Shop: products for milabrown.pro/shop and the Serene Portal ----------
+  const SHOP_CATS = [["gift-cards", "Gift cards"], ["candles", "Candles"], ["essential-oils", "Essential oils"], ["sound-bowls", "Sound bowls"], ["aroma-rollers", "Aroma rollers"], ["meditation-sets", "Meditation sets"]];
+  let shopCat = "", shopQ = "";
+  const money = (n) => n == null || n === "" ? "" : "$" + (Number(n) % 1 ? Number(n).toFixed(2) : Number(n));
+  function vShop() {
+    const all = DB.products, s = shopQ.toLowerCase();
+    const rows = all.filter((r) => (!shopCat || r.category === shopCat) && (!s || [r.name, r.name_ru, r.tags, r.description].join(" ").toLowerCase().includes(s)));
+    const n = (c) => all.filter((r) => !c || r.category === c).length;
+    return head("For clients", "Shop", `${all.length} products · ${all.filter((r) => r.published).length} visible. Clients see the shop on <a href="https://milabrown.pro/shop/" target="_blank" rel="noopener">milabrown.pro/shop</a> and in the Serene Portal. Create each product in Mindbody (or a Stripe payment link), then add it here with its payment link.`) +
+      formHtml("products", editing.products ? "Edit product" : "Add a product", editing.products) +
+      `<div class="panel"><h3>All products</h3>
+        <div class="toolbar"><div class="filters" role="group">${[["", "All"], ...SHOP_CATS].map(([v, t]) => `<button class="chip" type="button" data-shopcat="${v}" aria-pressed="${v === shopCat}">${t} · ${n(v)}</button>`).join("")}</div>
+          <input class="search" type="search" id="shop-q" value="${esc(shopQ)}" placeholder="Search products…" aria-label="Search products"></div>
+        ${rows.length ? `<div class="list">${rows.map((r) => `<div class="item"><div class="blog-item">${r.image_path ? `<img class="blog-thumb" src="${esc(shopImg(r.image_path))}" alt="">` : `<span class="blog-thumb" aria-hidden="true"></span>`}<div>
+          <b>${esc(r.name)}</b> <span class="muted small">· ${esc((SHOP_CATS.find((c) => c[0] === r.category) || ["", r.category || ""])[1])}</span>
+          <p class="small" style="margin:2px 0"><b>${money(r.price)}</b>${r.compare_at ? ` <s class="muted">${money(r.compare_at)}</s>` : ""}${r.buy_url ? "" : ` · <span class="pill paused">no payment link</span>`}</p>
+          <div class="shop-flags">${[["published", "Visible"], ["in_stock", "In stock"], ["featured", "Mila's pick"]].map(([k, l]) => `<label class="check small"><input type="checkbox" data-pflag="${k}" data-id="${esc(r.id)}" ${r[k] ? "checked" : ""}> ${l}</label>`).join("")}</div></div></div>
+          <div class="actions" style="margin:0;flex:none"><a class="btn ghost sm" href="https://milabrown.pro/shop/#p=${encodeURIComponent(r.id)}" target="_blank" rel="noopener">View</a><button class="btn ghost sm" type="button" data-edit="products" data-id="${r.id}">Edit</button><button class="btn danger sm" type="button" data-del="products" data-id="${r.id}">Delete</button></div></div>`).join("")}</div>`
+          : `<p class="muted small">${all.length ? "No products match." : "No products yet. Add the first one above."}</p>`}</div>`;
+  }
+  document.addEventListener("click", (e) => { const c = e.target.closest("[data-shopcat]"); if (c) { shopCat = c.dataset.shopcat; render(); } });
+  document.addEventListener("input", (e) => { if (e.target.id === "shop-q") { shopQ = e.target.value; const pos = e.target.selectionStart; render(); const i = $("shop-q"); i.focus(); i.setSelectionRange(pos, pos); } });
+  document.addEventListener("change", async (e) => {
+    const cb = e.target.closest("[data-pflag]"); if (!cb) return;
+    const r = DB.products.find((x) => String(x.id) === cb.dataset.id), k = cb.dataset.pflag; cb.disabled = true;
+    try { await write("products", r.id, { [k]: cb.checked }); r[k] = cb.checked; toast("Saved"); } catch { cb.checked = !cb.checked; toast("Couldn't save. Please try again."); }
+    cb.disabled = false;
+  });
   function vBlog() {
     const rows = DB.articles;
     return head("For clients", "Blog", "Write articles for the Serene Portal: add a cover picture, format the text, insert photos and add links at the end. Clients see the date and the author.") +
