@@ -20,6 +20,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="common.js"></script>
 <script src="mb-book.js"></script>
+<script src="shop-core.js"></script>
 </head>
 <body>
 
@@ -124,7 +125,7 @@
       openPreview: "Open the preview", linkSent: (e) => `Check your inbox. We sent a sign-in link to <b>${e}</b>. Open it on this device.`,
       badEmail: "Please enter a valid email address.", opening: "Opening your Serene Portal…", slow: "The connection is slow right now. Please check your internet and try again.", notConfirmed: "Your invitation isn’t accepted yet. Open the invitation email from Mila and create your password there, or use “Email me a sign-in link instead”.", tooMany: "Too many attempts. Please wait a few minutes and try again.", loadFail: "We couldn't load your space. Please refresh the page, or sign in again.",
       signOut: "Sign out", saveFail: "Couldn't save. Please try again.", fileDemo: "In the live portal this opens the file.",
-      nav: { home: "Home", modalities: "Modalities", book: "Book a session", services: "My services", protocols: "My protocols", retreats: "Retreats", library: "Library", blog: "Blog", profile: "My profile" },
+      nav: { home: "Home", modalities: "Modalities", book: "Book a session", services: "My services", protocols: "My protocols", retreats: "Retreats", library: "Library", blog: "Blog", shop: "Shop", profile: "My profile" },
       welcomeEyebrow: "Welcome to your Serene Portal", hello: "Hello", welcomeText: "Everything from our work together lives here: your protocols, past sessions and retreats, plus mantras, guides and recordings for your practice.",
       activeProtocols: (n) => `active protocol${n === 1 ? "" : "s"}`, sessionsWith: (n) => `session${n === 1 ? "" : "s"} with Mila`, retreatsN: (n) => `retreat${n === 1 ? "" : "s"}`, libItems: "library items",
       currentProtocol: "Current protocol", openProtocol: "Open protocol", noActive: "No active protocol", noActiveText: "When Mila prepares your personal plan, it will appear here.",
@@ -149,6 +150,7 @@
       save: "Save changes", saved: "Saved", loginEmail: "Login email", changeEmail: "Change email", newEmail: "New email",
       emailNote: "We'll send a confirmation link to the new address. Your login changes after you open it.", emailSent: "Confirmation sent. Check both inboxes.", emailFail: "Couldn't change the email. Please try again.",
       emailDemo: "In the live portal a confirmation link is sent.", nameTooLong: "Please keep the name under 120 characters.",
+      shopEyebrow: "Shop", shopTitle: "Tools for your practice", shopText: "Gift cards, candles, essential oils, sound bowls, aroma rollers and meditation sets, chosen by Mila.", shopOpen: "Open the shop on milabrown.pro",
       blogEyebrow: "From Mila", blogText: "Articles on Ayurveda, yoga, sound, Jyotish and living in balance.", blogEmpty: "Mila's articles will appear here soon.",
       readArticle: "Read article", allArticles: "All articles", explore: "Explore further", by: "by", latestArticle: "Latest article", minRead: (n) => `${n} min read`, notFound: "This article isn't available any more.",
       print: "Print", share: "Share", copyLink: "Copy link", linkCopied: "Link copied", emailShare: "Email", shareNote: "The link opens in the Serene Portal: the person you share it with needs a portal login to read it.", shareHello: "An article from Mila Brown",
@@ -172,7 +174,7 @@
       openPreview: "Открыть предпросмотр", linkSent: (e) => `Проверьте почту. Мы отправили ссылку для входа на <b>${e}</b>. Откройте её на этом устройстве.`,
       badEmail: "Введите корректный email.", opening: "Открываем ваше пространство…", slow: "Связь сейчас медленная. Проверьте интернет и попробуйте ещё раз.", notConfirmed: "Приглашение ещё не принято. Откройте письмо-приглашение от Милы и создайте пароль, или нажмите «Прислать ссылку для входа на email».", tooMany: "Слишком много попыток. Подождите несколько минут и попробуйте снова.", loadFail: "Не удалось загрузить ваше пространство. Обновите страницу или войдите снова.",
       signOut: "Выйти", saveFail: "Не удалось сохранить. Попробуйте ещё раз.", fileDemo: "В рабочем портале здесь откроется файл.",
-      nav: { home: "Главная", modalities: "Практики", book: "Записаться", services: "Мои сессии", protocols: "Мои протоколы", retreats: "Ретриты", library: "Библиотека", blog: "Блог", profile: "Мой профиль" },
+      nav: { home: "Главная", modalities: "Практики", book: "Записаться", services: "Мои сессии", protocols: "Мои протоколы", retreats: "Ретриты", library: "Библиотека", blog: "Блог", shop: "Магазин", profile: "Мой профиль" },
       welcomeEyebrow: "Добро пожаловать в ваш Serene Portal", hello: "Здравствуйте", welcomeText: "Здесь собрано всё о нашей совместной работе: ваши протоколы, прошедшие сессии и ретриты, а также мантры, гайды и записи для практики.",
       activeProtocols: () => "активные протоколы", sessionsWith: () => "сессии с Милой", retreatsN: () => "ретриты", libItems: "материалы в библиотеке",
       currentProtocol: "Текущий протокол", openProtocol: "Открыть протокол", noActive: "Нет активного протокола", noActiveText: "Когда Мила подготовит ваш личный план, он появится здесь.",
@@ -197,6 +199,7 @@
       save: "Сохранить", saved: "Сохранено", loginEmail: "Email для входа", changeEmail: "Изменить email", newEmail: "Новый email",
       emailNote: "Мы отправим ссылку для подтверждения на новый адрес. Email для входа изменится после того, как вы её откроете.", emailSent: "Подтверждение отправлено. Проверьте обе почты.", emailFail: "Не удалось изменить email. Попробуйте ещё раз.",
       emailDemo: "В рабочем портале будет отправлена ссылка для подтверждения.", nameTooLong: "Имя должно быть короче 120 символов.",
+      shopEyebrow: "Магазин", shopTitle: "Всё для вашей практики", shopText: "Подарочные сертификаты, свечи, эфирные масла, поющие чаши, аромароллеры и наборы для медитации, выбранные Милой.", shopOpen: "Открыть магазин на milabrown.pro",
       blogEyebrow: "От Милы", blogText: "Статьи об аюрведе, йоге, звуке, Джйотише и жизни в балансе.", blogEmpty: "Скоро здесь появятся статьи Милы.",
       readArticle: "Читать статью", allArticles: "Все статьи", explore: "Узнать больше", by: "автор", latestArticle: "Новая статья", minRead: (n) => `${n} мин чтения`, notFound: "Эта статья больше недоступна.",
       print: "Распечатать", share: "Поделиться", copyLink: "Скопировать ссылку", linkCopied: "Ссылка скопирована", emailShare: "Email", shareNote: "Ссылка открывается в Serene Portal: чтобы прочитать статью, у человека должен быть вход в портал.", shareHello: "Статья Милы Браун",
@@ -217,6 +220,7 @@
     retreats: '<path d="M3 20h18M6 20l6-14 6 14M9.5 13h5"/>',
     library: '<path d="M5 4h4v16H5zM10 4h4v16h-4zM15.5 4.5l3.8 1-3.8 14.6-3.6-1"/>',
     blog: '<path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8 12h8M8 15.5h8M8 9h4"/>',
+    shop: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
     profile: '<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>',
   };
 
@@ -425,7 +429,7 @@
   function whoName() { $("who-name").textContent = D.profile.full_name || D.profile.email || ""; }
 
   // ---------- navigation ----------
-  const VIEWS = { home, modalities, book, services, protocols, retreats, library, blog, profile };
+  const VIEWS = { home, modalities, book, services, protocols, retreats, library, blog, shop, profile };
   let postId = "";
   function go(name) {
     name = String(name || "");
@@ -434,7 +438,7 @@
     if (!VIEWS[name]) name = "home";
     current = name;
     applyStatic();
-    $("view").innerHTML = VIEWS[name](); addEyes(); reqBar(); loadBookingWidget();
+    $("view").innerHTML = VIEWS[name](); addEyes(); reqBar(); loadBookingWidget(); loadShop();
     const act = document.querySelector('#nav [aria-current="page"]'); if (act && act.scrollIntoView) act.scrollIntoView({ block: "nearest", inline: "nearest" });
     const h = "#" + name + (postId ? "/" + encodeURIComponent(postId) : "");
     if (location.hash !== h) history.replaceState(null, "", h);
@@ -597,6 +601,12 @@
     }
     if (!e.target.closest(".post-tools")) document.querySelectorAll(".share-pop").forEach((p) => { if (!p.hidden) { p.hidden = true; const b = p.parentElement.querySelector("[data-share]"); if (b) b.setAttribute("aria-expanded", "false"); } });
   });
+  // ---------- shop: the same shop as milabrown.pro/shop (shop-core.js) ----------
+  function shop() {
+    const t = T();
+    return head(t.shopEyebrow, t.shopTitle, t.shopText) + `<div id="mb-shop"></div><p class="small muted" style="margin-top:18px"><a href="https://milabrown.pro/shop/${getLang() === "ru" ? "?lang=ru" : ""}" target="_blank" rel="noopener">${t.shopOpen} ↗</a></p>`;
+  }
+  function loadShop() { if (current === "shop" && window.MBShop && $("mb-shop")) MBShop.mount($("mb-shop"), { lang: getLang(), demo: DEMO, contact: "https://milabrown.pro/#contact" }); }
   function blog() {
     const t = T(), list = myArticles();
     if (postId) {
