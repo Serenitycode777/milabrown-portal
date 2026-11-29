@@ -472,3 +472,6 @@ table.crm td:nth-child(5){min-width:170px}
 .top:not(.top-admin) .who-btn:hover,.top:not(.top-admin) .who-btn:focus-visible{color:#fff;border-bottom-color:var(--gold)}
 .top:not(.top-admin) .btn.ghost{border-color:rgba(250,242,221,.55);color:var(--cream);background:transparent}
 .top:not(.top-admin) .btn.ghost:hover{background:var(--cream);color:#3f3266;border-color:var(--cream)}
+/* Admin: Shop product flags */
+.shop-flags{display:flex;gap:14px;flex-wrap:wrap;margin-top:4px}
+.shop-flags .check{margin:0}
