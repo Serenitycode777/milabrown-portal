@@ -57,7 +57,18 @@
     s.textContent = `
 .mbs{--i:var(--indigo,#5b4b88);--l:var(--lagoon,#336575);--a:var(--aqua,#57a7ac);--m:var(--mauve,#ab9fa7);--st:var(--stone,#d8d7d9);--cr:var(--cream,#faf2dd);--ink:#2e2840;--soft:#5f5870;--g:#c9a24a;font-family:var(--body,"Jost",system-ui,sans-serif);color:var(--ink)}
 .mbs *{box-sizing:border-box}
-.mbs-cats{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:thin}
+.mbs-catwrap{position:relative;margin-bottom:4px}
+.mbs-cats{display:flex;flex-wrap:wrap;gap:10px;padding:4px 2px 12px}
+.mbs-arr{display:none}
+@media (max-width:700px){
+  .mbs-cats{flex-wrap:nowrap;overflow-x:auto;scroll-behavior:smooth;scrollbar-width:none;padding:4px 2px 12px}
+  .mbs-cats::-webkit-scrollbar{display:none}
+  .mbs-arr{display:grid;place-items:center;position:absolute;top:4px;width:44px;height:44px;border:0;cursor:pointer;z-index:2;color:var(--i);padding:0}
+  .mbs-arr svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;background:#fff;border-radius:50%;padding:4px;box-sizing:content-box;box-shadow:0 4px 12px -4px rgba(46,40,64,.35)}
+  .mbs-arr.l{left:-6px;background:linear-gradient(90deg,var(--bg,#f1eef0) 55%,rgba(241,238,240,0))}
+  .mbs-arr.r{right:-6px;background:linear-gradient(270deg,var(--bg,#f1eef0) 55%,rgba(241,238,240,0))}
+  .mbs-arr[hidden]{display:none}
+}
 .mbs-cat{flex:none;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:1px solid var(--st);background:#fff;color:var(--soft);font:500 .78rem var(--body,"Jost",sans-serif);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
 .mbs-cat svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .mbs-cat b{font-weight:500;opacity:.6}
@@ -65,7 +76,7 @@
 .mbs-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:4px 0 18px}
 .mbs-bar input[type=search],.mbs-bar select{font:inherit;font-size:.95rem;padding:10px 16px;border-radius:999px;border:1px solid var(--st);background:#fff;color:var(--ink)}
 .mbs .mbs-bar input[type=search]{flex:1 1 220px;min-width:0;width:auto;border-radius:999px;padding:10px 16px;font-size:.95rem}
-.mbs .mbs-bar select{width:auto;flex:none;border-radius:999px;padding:10px 16px;font-size:.95rem}
+.mbs .mbs-bar select{width:auto;flex:none;border-radius:999px;padding:10px 40px 10px 16px;font-size:.95rem;-webkit-appearance:none;appearance:none;cursor:pointer;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b4b88' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center/16px}
 .mbs .mbs-check{display:flex;align-items:center;gap:7px;font:300 .9rem var(--body,"Jost",sans-serif);letter-spacing:0;text-transform:none;color:var(--soft);cursor:pointer;white-space:nowrap;margin:0}
 .mbs .mbs-check input{width:17px;height:17px;accent-color:var(--i);padding:0;flex:none}
 @media (max-width:560px){.mbs .mbs-bar select{flex:1 1 40%}}
@@ -167,12 +178,14 @@
       if (!items) { root.innerHTML = `<div class="mbs-empty">${t.loading}</div>`; return; }
       const n = (c) => items.filter((p) => !c || p.category === c).length;
       const rows = list(), active = S.cat || S.q || S.price || S.stock || S.sale;
+      const oldCats = root.querySelector(".mbs-cats"), keep = oldCats ? oldCats.scrollLeft : 0;
       const q = root.querySelector(".mbs-bar input[type=search]"), hadFocus = q && document.activeElement === q, pos = q && q.selectionStart;
       root.innerHTML = `
+        <div class="mbs-catwrap"><button type="button" class="mbs-arr l" data-arr="-1" aria-label="${L === "ru" ? "Назад" : "Scroll left"}" hidden>${ico('<path d="M15 5l-7 7 7 7"/>')}</button>
         <div class="mbs-cats" role="group" aria-label="${esc(L === "ru" ? "Категории" : "Categories")}">
           <button type="button" class="mbs-cat" data-cat="" aria-pressed="${!S.cat}">${t.all} <b>${n("")}</b></button>
           ${CATS.map((c) => `<button type="button" class="mbs-cat" data-cat="${c[0]}" aria-pressed="${S.cat === c[0]}">${ico(c[3])}${L === "ru" ? c[2] : c[1]} <b>${n(c[0])}</b></button>`).join("")}
-        </div>
+        </div><button type="button" class="mbs-arr r" data-arr="1" aria-label="${L === "ru" ? "Вперёд" : "Scroll right"}" hidden>${ico('<path d="M9 5l7 7-7 7"/>')}</button></div>
         <div class="mbs-bar">
           <input type="search" value="${esc(S.q)}" placeholder="${t.search}" aria-label="${t.search}">
           <select data-f="sort" aria-label="${t.sort}">${t.sorts.map(([v, l]) => `<option value="${v}" ${S.sort === v ? "selected" : ""}>${l}</option>`).join("")}</select>
@@ -184,7 +197,18 @@
         ${rows.length ? `<div class="mbs-grid">${rows.map((p) => `<button type="button" class="mbs-card" data-p="${esc(p.id)}" aria-label="${esc(nm(p))}, ${money(p.price, L)}">${pic(p)}<div class="mbs-body"><span class="mbs-cat-l">${esc(catName(p.category))}</span><h3 class="mbs-name">${esc(nm(p))}</h3>${price(p)}</div></button>`).join("")}</div>`
           : `<div class="mbs-empty">${items.length && active ? t.none : t.soon}</div>`}`;
       if (hadFocus) { const i = root.querySelector(".mbs-bar input[type=search]"); i.focus(); i.setSelectionRange(pos, pos); }
+      const cats = root.querySelector(".mbs-cats");
+      if (cats) { cats.style.scrollBehavior = "auto"; cats.scrollLeft = keep; cats.style.scrollBehavior = ""; const on = cats.querySelector('[aria-pressed="true"]'); if (on && (on.offsetLeft < cats.scrollLeft || on.offsetLeft + on.offsetWidth > cats.scrollLeft + cats.clientWidth)) cats.scrollLeft = on.offsetLeft - 40; }
+      arrows();
     }
+    // arrows on phones: show when there is more to the left or right
+    function arrows() {
+      const c = root.querySelector(".mbs-cats"); if (!c) return;
+      const l = root.querySelector(".mbs-arr.l"), r = root.querySelector(".mbs-arr.r"), max = c.scrollWidth - c.clientWidth;
+      if (l) l.hidden = c.scrollLeft <= 4; if (r) r.hidden = c.scrollLeft >= max - 4;
+    }
+    root.addEventListener("scroll", (e) => { if (e.target.classList && e.target.classList.contains("mbs-cats")) arrows(); }, true);
+    window.addEventListener("resize", arrows);
 
     let dlg = null;
     function open(id) {
@@ -207,6 +231,7 @@
     }
 
     root.addEventListener("click", (e) => {
+      const a = e.target.closest("[data-arr]"); if (a) { const c = root.querySelector(".mbs-cats"); c.scrollBy({ left: Number(a.dataset.arr) * c.clientWidth * 0.7, behavior: "smooth" }); return; }
       const c = e.target.closest("[data-cat]"); if (c) { S.cat = c.dataset.cat; writeHash(); draw(); return; }
       if (e.target.closest("[data-clear]")) { Object.assign(S, { cat: "", q: "", price: "", stock: false, sale: false }); writeHash(); draw(); return; }
       const p = e.target.closest("[data-p]"); if (p) open(p.dataset.p);
