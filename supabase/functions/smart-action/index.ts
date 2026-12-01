@@ -83,9 +83,8 @@ function page(message: string, subject: string, html?: string) {
 <body style="margin:0;padding:0;background:#f1eef0">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f1eef0"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px">
-<tr><td align="center" bgcolor="#2e2552" style="background:#2e2552;background-image:linear-gradient(160deg,#3d3168,#241d40 60%,#1d3540);border-radius:22px 22px 0 0;padding:26px 24px 22px">
-<p style="margin:0;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:30px;letter-spacing:4px;color:#faf2dd">MILA BROWN</p>
-<p style="margin:12px auto 0;width:50px;height:1px;line-height:1px;font-size:1px;background:#d9b56a">&nbsp;</p>
+<tr><td align="center" bgcolor="#2e2552" style="background:#2e2552;background-image:linear-gradient(160deg,#3d3168,#241d40 60%,#1d3540);border-radius:22px 22px 0 0;padding:26px 24px 24px">
+<a href="https://milabrown.pro" target="_blank" style="text-decoration:none"><img src="https://milabrown.pro/mila-logo-email.png" width="150" height="102" alt="Mila Brown" style="display:block;margin:0 auto;border:0;outline:none;text-decoration:none;width:150px;height:auto;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:28px;letter-spacing:3px;color:#faf2dd"></a>
 </td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;padding:32px 34px 14px;font-family:'Jost',Helvetica,Arial,sans-serif">${paras}
 <p style="margin:22px 0 0;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:24px;color:#5b4b88">With warmth, Mila</p>
