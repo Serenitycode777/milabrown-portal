@@ -479,3 +479,16 @@ table.crm td:nth-child(5){min-width:170px}
 /* Admin: Shop product flags */
 .shop-flags{display:flex;gap:14px;flex-wrap:wrap;margin-top:4px}
 .shop-flags .check{margin:0}
+
+/* Home: Mila's websites */
+.sites{margin-top:32px}.sites .eyebrow{margin:0 0 4px}.sites h3{font-size:1.6rem;margin:0 0 14px}
+.site-btns{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.site-btn{--acc:var(--indigo);position:relative;display:flex;align-items:center;gap:14px;padding:16px 46px 16px 16px;border-radius:18px;background:#fff;border:1px solid var(--stone);color:var(--ink);text-decoration:none;overflow:hidden;transition:border-color .2s,box-shadow .2s,transform .2s}
+.site-btn::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--acc);opacity:.85}
+.site-btn:hover,.site-btn:focus-visible{border-color:var(--acc);box-shadow:0 14px 30px -18px var(--acc);transform:translateY(-2px);outline:none}
+.site-ic{flex:none;display:grid;place-items:center;width:50px;height:50px;border-radius:15px;background:color-mix(in srgb,var(--acc) 12%,#fff)}
+.site-ic .bg{fill:color-mix(in srgb,var(--acc) 12%,#fff)}
+.site-ic svg{width:30px;height:30px;fill:none;stroke:var(--acc);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.site-tx{display:grid;gap:2px;min-width:0}.site-tx b{font-weight:500;font-size:1rem;line-height:1.25}.site-tx small{font-size:.8rem;color:var(--ink-soft);line-height:1.35}
+.site-btn .go-ic{position:absolute;right:16px;top:50%;width:18px;height:18px;margin-top:-9px;fill:none;stroke:var(--acc);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.55;transition:opacity .2s,transform .2s}
+.site-btn:hover .go-ic{opacity:1;transform:translate(2px,-2px)}
