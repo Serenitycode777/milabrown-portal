@@ -976,23 +976,29 @@
     return bookEl;
   }
   // Upcoming sessions straight from Mindbody (however they were booked), and which portal account sees each one
-  let mbUp, mbUpErr = "", mbLinks = [], mbLinkOpen = null;
+  let mbUp, mbUpErr = "", mbLinks = [], mbLinkOpen = null, mbPaid = {}, upAct = null;
+  const PAY_METHODS = ["Zelle", "PayPal", "Stripe", "Card", "Cash", "Venmo", "Other"];
   async function mbCall(body) {
     const { data } = await sb.auth.getSession(); const tok = data.session && data.session.access_token;
     const r = await fetch("https://sldavkemqnsruvgghnbm.supabase.co/functions/v1/mindbody", { method: "POST", headers: { "Content-Type": "application/json", apikey: "sb_publishable_CqLtNh6mFW-VVRP0P23_jA_D-UUrkVr", Authorization: "Bearer " + tok }, body: JSON.stringify(body) });
-    const out = await r.json().catch(() => ({})); if (!r.ok || out.error) throw new Error(out.message || out.error || "error " + r.status); return out;
+    const out = await r.json().catch(() => ({})); if (!r.ok || out.error) throw Object.assign(new Error(out.message || out.error || "error " + r.status), { code: r.status }); return out;
   }
+  const isoLocal = (n, h) => { const x = new Date(); x.setHours(0, 0, 0, 0); return new Date(x.getTime() + n * 864e5 + h * 3600e3 - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 19); };
   async function loadUpcoming() {
-    mbUp = null; mbUpErr = "";
+    mbUp = null; mbUpErr = ""; upAct = null;
     try {
       if (DEMO) {
-        const d = (n, h) => { const x = new Date(); x.setHours(0, 0, 0, 0); return new Date(x.getTime() + n * 864e5 + h * 3600e3 - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 19); };
+        const d = isoLocal;
         mbUp = [
-          { id: 901, service: 11, name: "Ayurveda Consultation", start: d(3, 10), end: d(3, 11), status: "Booked", client: { id: "100045", first: "Lena", last: "Clark", email: "lenaclark77@example.com", phone: "" } },
-          { id: 902, service: 16, name: "Sound Healing Bath · Private Session", start: d(5, 19), end: d(5, 20), status: "Confirmed", client: { id: "100012", first: "Anna", last: "Example", email: "anna@example.com" } },
-          { id: 903, service: 8, name: "Discovery Call", start: d(8, 15), end: d(8, 15.34), status: "Booked", client: { id: "100051", first: "Olga", last: "Sample", email: "olga.sample@example.com" } },
+          { id: 901, service: 11, name: "Ayurveda Consultation", start: d(3, 10), end: d(3, 11), status: "Booked", mbPaid: false, client: { id: "100045", first: "Lena", last: "Clark", email: "lenaclark77@example.com", phone: "" } },
+          { id: 902, service: 16, name: "Sound Healing Bath · Private Session", start: d(5, 19), end: d(5, 20), status: "Confirmed", mbPaid: true, client: { id: "100012", first: "Anna", last: "Example", email: "anna@example.com" } },
+          { id: 903, service: 8, name: "Discovery Call", start: d(8, 15), end: d(8, 15 + 20 / 60), status: "Booked", mbPaid: false, client: { id: "100051", first: "Olga", last: "Sample", email: "olga.sample@example.com" } },
         ];
-      } else { const r = await mbCall({ action: "upcoming" }); mbUp = r.appointments || []; mbLinks = r.links || []; }
+        mbPaid = { 903: { method: "Zelle" } };
+      } else {
+        const r = await mbCall({ action: "upcoming" }); mbUp = r.appointments || []; mbLinks = r.links || [];
+        mbPaid = {}; (r.paid || []).forEach((x) => (mbPaid[x.appointment_id] = x));
+      }
     } catch (x) { mbUp = []; mbUpErr = x.message || "Couldn't load Mindbody."; }
     if (tab === "booking") render();
   }
@@ -1005,11 +1011,35 @@
     const lp = l && DB.profiles.find((p) => key(p.email) === key(l.email));
     return lp ? { prof: lp, how: "link", email: l.email } : null;
   }
+  const upWhen = (s) => { const d = new Date(s.slice(0, 19) + "Z"); return d.toLocaleString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
+  function paidBits(a) {
+    const m = mbPaid[String(a.id)];
+    if (a.mbPaid) return { pill: '<span class="pill">paid in Mindbody</span>', btn: "" };
+    if (m) return { pill: `<span class="pill">paid${m.method ? " · " + esc(m.method) : ""}</span>`, btn: `<button class="btn ghost sm" type="button" data-upunpaid="${esc(a.id)}">Undo paid</button>` };
+    return { pill: '<span class="pill paused">not paid</span>', btn: `<button class="btn ghost sm" type="button" data-upact="paid" data-id="${esc(a.id)}">Mark paid</button>` };
+  }
+  function upActBox(a) {
+    if (!upAct || String(upAct.id) !== String(a.id)) return "";
+    const err = upAct.err ? `<p class="small" style="color:#a33a3a;margin:0">${esc(upAct.err)}</p>` : "";
+    if (upAct.mode === "paid") return `<div class="fgrid" style="margin-top:10px"><label>How was it paid?<select data-uppaymethod>${PAY_METHODS.map((x) => `<option>${x}</option>`).join("")}</select></label></div>${err}
+      <div class="actions"><button class="btn sm" type="button" data-upgo="paid">Mark as paid</button><button class="btn ghost sm" type="button" data-upclose>Cancel</button></div>`;
+    if (upAct.mode === "cancel") return `<div style="margin-top:10px;display:grid;gap:8px"><p class="small" style="margin:0">Cancel this session in Mindbody? ${esc((a.client && a.client.first) || "The client")} gets Mindbody's cancellation email.</p>${err}
+      <div class="actions"><button class="btn sm" style="background:#9b3b3b;border-color:#9b3b3b" type="button" data-upgo="cancel" ${upAct.busy ? "disabled" : ""}>${upAct.busy ? "Cancelling…" : "Yes, cancel the session"}</button><button class="btn ghost sm" type="button" data-upclose>Keep it</button></div></div>`;
+    // reschedule
+    let h = `<div class="mbk" style="margin-top:10px;gap:12px"><p class="small muted" style="margin:0">Choose a new day and time (open times in your Mindbody schedule, from 1 hour ahead).</p>`;
+    if (!upAct.slots) h += `<p class="small muted" style="margin:0">Finding open times…</p>`;
+    else if (!upAct.slots.length) h += `<p class="small muted" style="margin:0">No other open times in the next four weeks. You can move it in the Mindbody appointment book.</p>`;
+    else {
+      const days = [...new Set(upAct.slots.map((x) => x.start.slice(0, 10)))];
+      h += `<div class="days">${days.map((d) => `<button class="chipb" type="button" data-upday="${d}" aria-pressed="${d === upAct.day}">${esc(new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }))}</button>`).join("")}</div>`;
+      h += `<div class="times">${upAct.slots.filter((x) => x.start.startsWith(upAct.day)).map((x) => `<button class="chipb" type="button" data-upslot="${x.start}" aria-pressed="${upAct.slot === x.start}">${esc(new Date(x.start + "Z").toLocaleTimeString("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit" }))}</button>`).join("")}</div>`;
+    }
+    return h + `${err}<div class="actions" style="margin:0">${upAct.slot ? `<button class="btn sm" type="button" data-upgo="move" ${upAct.busy ? "disabled" : ""}>${upAct.busy ? "Moving…" : "Move to " + esc(upWhen(upAct.slot))}</button>` : ""}<button class="btn ghost sm" type="button" data-upclose>Close</button></div></div>`;
+  }
   function upItem(a) {
-    const c = a.client || {}, who = [c.first, c.last].filter(Boolean).join(" ") || "Client #" + c.id, pf = portalFor(a);
+    const c = a.client || {}, who = [c.first, c.last].filter(Boolean).join(" ") || "Client #" + c.id, pf = portalFor(a), pd = paidBits(a);
     const crm = people().find((x) => c.email && x.key === key(c.email) && !(x.crm && x.crm.archived)) || (pf && people().find((x) => x.prof && x.prof.id === pf.prof.id));
-    const when = a.start.replace("T", " ").slice(0, 16);
-    let portal = pf ? (pf.how === "email" ? '<span class="pill">sees it in the portal</span>' : `<span class="pill">in the portal of ${esc(pf.prof.full_name || pf.prof.email)}</span> <button class="btn ghost sm" style="padding:2px 10px" type="button" data-mbunlink="${esc(c.id)}" data-email="${esc(pf.email)}">unlink</button>`)
+    const portal = pf ? (pf.how === "email" ? '<span class="pill">sees it in the portal</span>' : `<span class="pill">in the portal of ${esc(pf.prof.full_name || pf.prof.email)}</span> <button class="btn ghost sm" style="padding:2px 10px" type="button" data-mbunlink="${esc(c.id)}" data-email="${esc(pf.email)}">unlink</button>`)
       : `<span class="pill paused">not in the portal</span>`;
     let link = "";
     if (!pf && String(mbLinkOpen) === String(a.id)) {
@@ -1017,18 +1047,66 @@
       link = `<div class="fgrid" style="margin-top:8px"><label>Show this client's Mindbody sessions in the portal of<select data-mblinksel="${esc(c.id)}"><option value="">Choose a portal account…</option>${opts.map((p) => `<option value="${esc(p.email)}" ${[c.first, c.last].join(" ").trim() && (p.full_name || "").toLowerCase().includes(String(c.last || c.first).toLowerCase()) ? "selected" : ""}>${esc(p.full_name || p.email)} · ${esc(p.email)}</option>`).join("")}</select></label></div>
         <div class="actions"><button class="btn sm" type="button" data-mblinkgo="${esc(c.id)}">Link</button><button class="btn ghost sm" type="button" data-mblinkopen="">Cancel</button></div>`;
     }
-    return `<div class="item"><div><b>${esc(who)}</b> <span class="muted small">· ${esc(c.email || "no email in Mindbody")}</span> ${portal}<p class="small">${esc(a.name || "Session")} · ${esc(when)}${a.status && !/booked/i.test(a.status) ? ` · ${esc(a.status)}` : ""}</p>${!pf && c.email ? `<p class="small muted">The portal shows sessions by email. No portal account uses ${esc(c.email)}.</p>` : ""}${link}</div>
-      <div class="actions" style="margin:0;flex:none">${!pf && String(mbLinkOpen) !== String(a.id) && DB.profiles.length ? `<button class="btn ghost sm" type="button" data-mblinkopen="${esc(a.id)}">Link to portal</button>` : ""}${crm ? `<button class="btn ghost sm" type="button" data-openclient="${esc(crm.key)}">Open client</button>` : ""}</div></div>`;
+    const open = upAct && String(upAct.id) === String(a.id);
+    return `<div class="item" style="flex-wrap:wrap"><div style="flex:1 1 420px"><b>${esc(who)}</b> <span class="muted small">· ${esc(c.email || "no email in Mindbody")}</span> ${pd.pill} ${portal}<p class="small">${esc(a.name || "Session")} · <b>${esc(upWhen(a.start))}</b>${a.status && !/booked/i.test(a.status) ? ` · ${esc(a.status)}` : ""}</p>${!pf && c.email ? `<p class="small muted">The portal shows sessions by email. No portal account uses ${esc(c.email)}.</p>` : ""}${link}${upActBox(a)}</div>
+      <div class="actions" style="margin:0;flex:none;flex-wrap:wrap;justify-content:flex-end">${open ? "" : `<button class="btn ghost sm" type="button" data-upact="move" data-id="${esc(a.id)}">Reschedule</button><button class="btn ghost sm" type="button" data-upact="cancel" data-id="${esc(a.id)}">Cancel</button>${pd.btn}`}${!pf && String(mbLinkOpen) !== String(a.id) && DB.profiles.length ? `<button class="btn ghost sm" type="button" data-mblinkopen="${esc(a.id)}">Link to portal</button>` : ""}${crm ? `<button class="btn ghost sm" type="button" data-openclient="${esc(crm.key)}">Open client</button>` : ""}</div></div>`;
   }
   function upPanel() {
     const body = mbUp === undefined || mbUp === null ? '<p class="small muted">Loading from Mindbody…</p>' : mbUpErr ? `<p class="small muted">${esc(mbUpErr)}</p>`
       : !mbUp.length ? '<p class="small muted">No upcoming sessions in the next 90 days.</p>' : `<div class="list">${mbUp.map(upItem).join("")}</div>`;
-    return `<div class="panel"><div class="req-top"><h3>Upcoming sessions in Mindbody</h3><button class="btn ghost sm" type="button" data-mbrefresh>↻ Refresh</button></div><p class="small muted">Every session in your Mindbody calendar for the next 90 days, however it was booked.</p>${body}</div>`;
+    const unpaid = (mbUp || []).filter((a) => !a.mbPaid && !mbPaid[String(a.id)]).length;
+    return `<div class="panel"><div class="req-top"><h3>Upcoming sessions in Mindbody</h3><button class="btn ghost sm" type="button" data-mbrefresh>↻ Refresh</button></div><p class="small muted">Every session in your Mindbody calendar for the next 90 days, however it was booked. Times are North Raleigh time.${unpaid ? ` <b>${unpaid} not paid yet.</b>` : ""}</p>${body}</div>`;
+  }
+  async function upOpen(mode, id) {
+    upAct = { id, mode, slots: null, day: null, slot: null, busy: false, err: "" }; mbLinkOpen = null; render();
+    if (mode !== "move") return;
+    try {
+      if (DEMO) { await new Promise((r) => setTimeout(r, 300)); const a = mbUp.find((x) => String(x.id) === String(id)); const len = (new Date(a.end + "Z") - new Date(a.start + "Z")) / 36e5; upAct.slots = []; for (let n = 1; n < 15; n++) for (const h of [9, 10, 11, 14, 15, 16, 19]) if ((n + h) % 4 && n % 7 !== 5) upAct.slots.push({ start: isoLocal(n, h), end: isoLocal(n, h + len) }); upAct.slots = upAct.slots.filter((x) => x.start !== a.start); }
+      else upAct.slots = (await mbCall({ action: "movetimes", id })).slots || [];
+      upAct.day = upAct.slots.length ? upAct.slots[0].start.slice(0, 10) : null;
+    } catch (x) { upAct.slots = []; upAct.err = x.message; }
+    if (upAct && String(upAct.id) === String(id)) render();
   }
   document.addEventListener("click", async (e) => {
     const T = (s) => e.target.closest && e.target.closest(s); let el;
     if (T("[data-mbrefresh]")) { loadUpcoming(); render(); return; }
-    if ((el = T("[data-mblinkopen]"))) { mbLinkOpen = el.dataset.mblinkopen || null; render(); return; }
+    if ((el = T("[data-upact]"))) { upOpen(el.dataset.upact, el.dataset.id); return; }
+    if (T("[data-upclose]")) { upAct = null; render(); return; }
+    if ((el = T("[data-upday]")) && upAct) { upAct.day = el.dataset.upday; upAct.slot = null; render(); return; }
+    if ((el = T("[data-upslot]")) && upAct) { upAct.slot = el.dataset.upslot; upAct.err = ""; render(); return; }
+    if ((el = T("[data-upunpaid]"))) {
+      const id = el.dataset.upunpaid;
+      try { if (!DEMO) await mbCall({ action: "paid", id, paid: false }); delete mbPaid[id]; toast("Marked as not paid"); render(); } catch (x) { toast(x.message || "Couldn't save. Please try again."); }
+      return;
+    }
+    if ((el = T("[data-upgo]")) && upAct && !upAct.busy) {
+      const a = mbUp.find((x) => String(x.id) === String(upAct.id)); if (!a) return;
+      const what = el.dataset.upgo;
+      if (what === "paid") {
+        const method = (document.querySelector("[data-uppaymethod]") || {}).value || "";
+        try { if (!DEMO) await mbCall({ action: "paid", id: a.id, method }); mbPaid[String(a.id)] = { method }; upAct = null; toast("Marked as paid"); render(); }
+        catch (x) { upAct.err = x.message; render(); }
+        return;
+      }
+      upAct.busy = true; upAct.err = ""; render();
+      try {
+        if (what === "cancel") {
+          if (!DEMO) await mbCall({ action: "cancel", id: a.id });
+          mbUp = mbUp.filter((x) => x !== a); upAct = null; toast("Session cancelled in Mindbody"); render();
+        } else if (what === "move" && upAct.slot) {
+          let start = upAct.slot;
+          if (!DEMO) { const r = await mbCall({ action: "move", id: a.id, start }); start = (r.appointment && r.appointment.start) || start; }
+          const len = new Date(a.end + "Z") - new Date(a.start + "Z"); a.start = start; a.end = new Date(new Date(start + "Z").getTime() + len).toISOString().slice(0, 19);
+          mbUp.sort((x, y) => x.start.localeCompare(y.start)); upAct = null; toast("Moved to " + upWhen(start)); render();
+        }
+      } catch (x) {
+        upAct.busy = false; upAct.err = x.message || "Something went wrong. Please try again.";
+        if (what === "move" && x.code === 409) { const id = upAct.id; await upOpen("move", id); upAct.err = x.message; }
+        render();
+      }
+      return;
+    }
+    if ((el = T("[data-mblinkopen]"))) { mbLinkOpen = el.dataset.mblinkopen || null; upAct = null; render(); return; }
     if ((el = T("[data-mblinkgo]"))) {
       const cid = el.dataset.mblinkgo, sel = document.querySelector(`[data-mblinksel="${CSS.escape(cid)}"]`), email = sel && sel.value;
       if (!email) { toast("Choose a portal account first"); return; }
@@ -1064,7 +1142,7 @@
         ${s ? `<p class="small">Booking link for <b>${esc(s.name)}</b>: <a href="${svcLink(s.id)}" target="_blank" rel="noopener">open it ↗</a></p>` : `<p class="small muted">Choose a service to get its link.</p>`}
         <div class="actions"><button class="btn sm" type="button" data-bkmail ${s ? "" : "disabled"}>✉ Email link to client</button><button class="btn ghost sm" type="button" data-bkcopy ${s ? "" : "disabled"}>Copy link</button></div></div>
       ${upPanel()}
-      ${DB.bookings.length ? `<div class="panel"><h3>Online bookings</h3><p class="small muted">Sessions booked through the booking form (the appointment itself is in Mindbody).</p><div class="list">${DB.bookings.slice(0, 30).map((b) => `<div class="item"><div><b>${esc([b.first_name, b.last_name].filter(Boolean).join(" ") || b.email)}</b> <span class="muted small">· ${esc(b.email || "")}</span>${b.sandbox ? ' <span class="pill paused">test</span>' : ""}${b.by_admin ? ' <span class="pill">booked by you</span>' : ""}${b.status === "cancelled" ? ' <span class="pill paused">cancelled by client</span>' : b.status === "moved" ? ' <span class="pill">moved by client</span>' : ""}<p class="small">${esc(b.service_name || "Session")} · ${esc(String(b.starts_at || "").replace("T", " ").slice(0, 16))}</p>${b.note ? `<p class="small muted">${esc(b.note)}</p>` : ""}</div>${bkClientBtn(b)}</div>`).join("")}</div></div>` : ""}
+      ${DB.bookings.length ? `<div class="panel"><h3>Online bookings</h3><p class="small muted">Sessions booked through the booking form (the appointment itself is in Mindbody).</p><div class="list">${DB.bookings.slice(0, 30).map((b) => `<div class="item"><div><b>${esc([b.first_name, b.last_name].filter(Boolean).join(" ") || b.email)}</b> <span class="muted small">· ${esc(b.email || "")}</span>${b.sandbox ? ' <span class="pill paused">test</span>' : ""}${b.by_admin ? ' <span class="pill">booked by you</span>' : ""}${/^cancelled/.test(b.status || "") ? ` <span class="pill paused">${b.status === "cancelled" ? "cancelled by client" : esc(b.status)}</span>` : /^moved/.test(b.status || "") ? ` <span class="pill">${b.status === "moved" ? "moved by client" : esc(b.status)}</span>` : ""}${b.mb_appointment_id && mbPaid[String(b.mb_appointment_id)] ? ' <span class="pill">paid</span>' : ""}<p class="small">${esc(b.service_name || "Session")} · ${esc(String(b.starts_at || "").replace("T", " ").slice(0, 16))}</p>${b.note ? `<p class="small muted">${esc(b.note)}</p>` : ""}</div>${bkClientBtn(b)}</div>`).join("")}</div></div>` : ""}
       <div class="panel"><h3>All links</h3><div class="list">${SERVICES.map((x) => `<div class="item"><div><b>${esc(x.name)}</b> <span class="muted small">· ${esc(x.meta)}</span></div><div class="actions" style="margin:0;flex:none"><a class="btn ghost sm" href="${svcLink(x.id)}" target="_blank" rel="noopener">Open</a><button class="btn ghost sm" type="button" data-copy="${svcLink(x.id)}">Copy</button></div></div>`).join("")}</div></div>`;
   }
 
