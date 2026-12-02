@@ -223,7 +223,7 @@
       if (!f.k) continue;
       const el = $(`${table}-${f.k}`); if (!el) continue;
       if (f.t === "check") out[f.k] = el.checked;
-      else if (f.t === "file") { if (el.files[0]) files[f.k] = { file: el.files[0], bucket: f.bucket }; }
+      else if (f.t === "file") { if (el.files[0]) files[f.k] = { file: el.files[0], bucket: f.bucket }; else if (el.dataset.url) out[f.k] = el.dataset.url; }
       else if (f.t === "multi") out[f.k] = [...el.querySelectorAll(".checks input:checked")].map((x) => x.value).join(", ") || null;
       else if (f.t === "audience") {
         const mode = (el.querySelector('input[type="radio"]:checked') || {}).value;
@@ -913,7 +913,7 @@
     const rows = all.filter((r) => (!shopCat || r.category === shopCat) && (!s || [r.name, r.name_ru, r.tags, r.description].join(" ").toLowerCase().includes(s)));
     const n = (c) => all.filter((r) => !c || r.category === c).length;
     return head("For clients", "Shop", `${all.length} products · ${all.filter((r) => r.published).length} visible. Clients see the shop on <a href="https://milabrown.pro/shop/" target="_blank" rel="noopener">milabrown.pro/shop</a> and in the Serene Portal. Create each product in Mindbody (or a Stripe payment link), then add it here with its payment link.`) +
-      formHtml("products", editing.products ? "Edit product" : "Add a product", editing.products) +
+      prodBox() +
       `<div class="panel"><h3>All products</h3>
         <div class="toolbar"><div class="filters" role="group">${[["", "All"], ...SHOP_CATS].map(([v, t]) => `<button class="chip" type="button" data-shopcat="${v}" aria-pressed="${v === shopCat}">${t} · ${n(v)}</button>`).join("")}</div>
           <input class="search" type="search" id="shop-q" value="${esc(shopQ)}" placeholder="Search products…" aria-label="Search products"></div>
@@ -925,6 +925,39 @@
           : `<p class="muted small">${all.length ? "No products match." : "No products yet. Add the first one above."}</p>`}</div>`;
   }
   document.addEventListener("click", (e) => { const c = e.target.closest("[data-shopcat]"); if (c) { shopCat = c.dataset.shopcat; render(); } });
+  // "Add a product": closed until you open it (arrow); opens by itself when you edit a product or fill it from Mindbody
+  let mbProducts = null, mbProdErr = "", mbProdLoading = false;
+  function prodBox() {
+    const row = editing.products, editingRow = !!(row && row.id);
+    const pick = editingRow ? "" : `<div class="mb-pick"><p class="small muted" style="margin:0 0 8px">Already in Mindbody? Fill the form from your Mindbody product, then add a photo and a payment link.</p>
+      ${mbProdLoading ? `<p class="small muted">Loading products from Mindbody…</p>` : mbProducts === null ? `<button class="btn ghost sm" type="button" data-mbprod-load>Load products from Mindbody</button>` : mbProdErr ? `<p class="small" style="color:#a33a3a">${esc(mbProdErr)}</p>` : !mbProducts.length ? `<p class="small muted">No retail products found in Mindbody.</p>`
+        : `<label class="small" style="display:grid;gap:6px">Mindbody product<select data-mbprod><option value="">Choose…</option>${mbProducts.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}${p.size ? " · " + esc(p.size) : ""}${p.price != null ? " · $" + esc(p.price) : ""}${DB.products.some((x) => String(x.mindbody_id) === p.id) ? " (already in the shop)" : ""}</option>`).join("")}</select></label>`}</div>`;
+    return fold("prod-add", editingRow ? "Edit product" : "Add a product", editingRow ? esc(row.name) : "Fill in a new product, or start from Mindbody", pick + bare(formHtml("products", "", row)), !!row);
+  }
+  document.addEventListener("click", async (e) => {
+    if (!e.target.closest("[data-mbprod-load]")) return;
+    mbProdLoading = true; mbProdErr = ""; openFolds.add("prod-add"); render();
+    try {
+      if (DEMO) mbProducts = [{ id: "201", name: "Meditation Set", price: 45, short: "Cushion, mala beads and a palo santo stick for your daily practice.", long: "", image: null }, { id: "202", name: "Singing Bowl · small", price: 60, short: "", long: "", image: null }];
+      else {
+        const { data } = await sb.auth.getSession();
+        const r = await fetch("https://sldavkemqnsruvgghnbm.supabase.co/functions/v1/mindbody", { method: "POST", headers: { "Content-Type": "application/json", apikey: "sb_publishable_CqLtNh6mFW-VVRP0P23_jA_D-UUrkVr", Authorization: "Bearer " + (data.session && data.session.access_token) }, body: JSON.stringify({ action: "products" }) });
+        const out = await r.json().catch(() => ({})); if (!r.ok || out.error) throw new Error(out.error || "error " + r.status);
+        mbProducts = out.products || [];
+      }
+    } catch (x) { mbProducts = []; mbProdErr = "Couldn't load Mindbody products: " + (x.message || x); }
+    mbProdLoading = false; render();
+  });
+  document.addEventListener("change", (e) => {
+    const sel = e.target.closest("[data-mbprod]"); if (!sel) return;
+    const p = (mbProducts || []).find((x) => x.id === sel.value); if (!p) return;
+    const set = (k, v) => { const el = $("products-" + k); if (el && v != null && v !== "") el.value = v; };
+    set("name", p.name); set("price", p.price); set("mindbody_id", p.id);
+    const cat = SHOP_CATS.find(([v, l]) => v && p.name.toLowerCase().includes(String(l).toLowerCase().split(" ")[0])); if (cat) set("category", cat[0]);
+    set("description", [p.short, p.long].filter(Boolean).join("\n\n").replace(/<[^>]+>/g, "").trim());
+    const img = $("products-image_path"); if (img) { if (p.image) img.dataset.url = p.image; else delete img.dataset.url; }
+    toast(p.image ? "Filled from Mindbody, including the photo" : "Filled from Mindbody. Add a photo and a payment link");
+  });
   document.addEventListener("input", (e) => { if (e.target.id === "shop-q") { shopQ = e.target.value; const pos = e.target.selectionStart; render(); const i = $("shop-q"); i.focus(); i.setSelectionRange(pos, pos); } });
   document.addEventListener("change", async (e) => {
     const cb = e.target.closest("[data-pflag]"); if (!cb) return;
