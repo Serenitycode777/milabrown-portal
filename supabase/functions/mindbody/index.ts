@@ -29,6 +29,7 @@ const MAX_DAYS = 31;
 const UA = "MilaBrownBooking/1.0"; // Mindbody asks apps to name themselves
 const MAX_PER_EMAIL = 3;  // online bookings per email per 24 hours (protects the calendar from spam)
 const MAX_PER_IP = 5;     // online bookings per internet address per 24 hours
+const CHANGE_HOURS = 24;  // clients can move or cancel in the portal up to 24 hours before
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -85,14 +86,14 @@ async function mb(path: string, opts: { method?: string; query?: Record<string, 
 
 // ---- open start times for one service ----
 const cache = new Map<string, { at: number; v: unknown }>();
-async function openTimes(service: number, from: string, days: number, admin: boolean) {
+async function openTimes(service: number, from: string, days: number, admin: boolean, ignoreId = "") {
   const start = from + "T00:00:00", end = fromMs(toMs(start) + days * 864e5 - 1000);
   const q = { "request.startDate": start, "request.endDate": end, "request.staffIds": [STAFF_ID()], "request.locationIds": [LOCATION_ID()], "request.limit": 200 };
   const [av, ap] = await Promise.all([
     mb("/appointment/bookableitems", { query: { ...q, "request.sessionTypeIds": [service] } }),
     mb("/appointment/staffappointments", { query: q }).catch(() => ({ Appointments: [] })),
   ]);
-  const busy = (ap.Appointments || []).filter((a: any) => !/cancel|noshow/i.test(a.Status || ""))
+  const busy = (ap.Appointments || []).filter((a: any) => !/cancel|noshow/i.test(a.Status || "") && String(a.Id) !== ignoreId) // ignoreId: the session being moved
     .map((a: any) => [toMs(a.StartDateTime), toMs(a.EndDateTime)]);
   const earliest = toMs(siteNow()) + (admin ? ADMIN_LEAD_HOURS : LEAD_HOURS) * 3600e3;
   const out = new Set<string>();
@@ -117,6 +118,37 @@ async function isAdmin(req: Request) {
   if (!u?.user) return false;
   const { data } = await sb.from("admins").select("user_id").eq("user_id", u.user.id).maybeSingle();
   return !!data;
+}
+
+// ---- a signed-in client (Serene Portal): their Mindbody client ids, found by their sign-in email ----
+async function myClientIds(req: Request) {
+  const t = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!t || t.startsWith("sb_") || t.split(".").length !== 3) throw new Oops("Please sign in.", 401);
+  const sb = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
+  const { data: u } = await sb.auth.getUser(t);
+  const email = String(u?.user?.email || "").trim().toLowerCase();
+  if (!email) throw new Oops("Please sign in.", 401);
+  const found = await mb("/client/clients", { query: { "request.searchText": email, "request.limit": 20 } });
+  return (found.Clients || []).filter((c: any) => String(c.Email || "").toLowerCase() === email).map((c: any) => String(c.Id));
+}
+const canChange = (start: string) => toMs(start) - toMs(siteNow()) >= CHANGE_HOURS * 3600e3;
+// one of the client's own upcoming sessions, still far enough ahead to move or cancel
+async function myAppointment(req: Request, id: unknown) {
+  const ids = await myClientIds(req), now = siteNow();
+  const r = await mb("/appointment/staffappointments", { query: { "request.appointmentIds": [String(id)], "request.staffIds": [STAFF_ID()], "request.startDate": now, "request.endDate": fromMs(toMs(now) + 366 * 864e5), "request.limit": 10 } });
+  const a = (r.Appointments || []).find((x: any) => String(x.Id) === String(id));
+  if (!a || !ids.includes(String(a.ClientId)) || /cancel|noshow/i.test(a.Status || "")) throw new Oops("This session wasn't found. Please refresh the page.", 404);
+  if (!canChange(a.StartDateTime)) throw new Oops("Less than 24 hours are left before this session. Please write to Mila.", 409);
+  return a;
+}
+// keep the admin's copy in the bookings table in step (quietly skipped if the table or column isn't there)
+async function markBooking(id: unknown, fields: Record<string, unknown>) {
+  try {
+    const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
+    const { status, ...rest } = fields;
+    if (Object.keys(rest).length) await db.from("bookings").update(rest).eq("mb_appointment_id", String(id));
+    if (status) await db.from("bookings").update({ status, changed_at: new Date().toISOString() }).eq("mb_appointment_id", String(id));
+  } catch (_) { /* fine */ }
 }
 
 Deno.serve(async (req) => {
@@ -204,6 +236,55 @@ Deno.serve(async (req) => {
       } catch (_) { /* table not created yet: booking is still made */ }
 
       return json({ ok: true, appointment: { id: a.Id || null, start: a.StartDateTime || start, end: a.EndDateTime || null }, sandbox: SANDBOX() });
+    }
+
+    // A signed-in client (Serene Portal): their upcoming sessions, straight from Mindbody
+    if (body.action === "mine") {
+      const ids = await myClientIds(req);
+      const now = siteNow(), until = fromMs(toMs(now) + 180 * 864e5);
+      const list: any[] = [];
+      for (const id of ids) {
+        const r = await mb("/appointment/staffappointments", { query: { "request.startDate": now, "request.endDate": until, "request.staffIds": [STAFF_ID()], "request.clientId": id, "request.limit": 200 } });
+        for (const a of r.Appointments || []) {
+          if (String(a.ClientId) !== id || /cancel|noshow|late/i.test(a.Status || "")) continue;
+          const sid = Number(a.SessionTypeId), start = String(a.StartDateTime).slice(0, 19);
+          list.push({ id: a.Id, service: sid, name: (SERVICES[sid] && SERVICES[sid].name) || null, start, end: String(a.EndDateTime || "").slice(0, 19), canChange: canChange(start) && !!SERVICES[sid] });
+        }
+      }
+      list.sort((a, b) => a.start.localeCompare(b.start));
+      return json({ ok: true, tz: TZ, sandbox: SANDBOX(), changeHours: CHANGE_HOURS, upcoming: list.filter((x) => x.start >= now).slice(0, 20) });
+    }
+
+    // A signed-in client: open times to move one of their sessions to (their own session doesn't block nearby times)
+    if (body.action === "movetimes") {
+      const a = await myAppointment(req, body.id);
+      const sid = Number(a.SessionTypeId);
+      return json({ ok: true, tz: TZ, slots: (await openTimes(sid, siteNow().slice(0, 10), 28, false, String(a.Id))).filter((x) => x.start !== String(a.StartDateTime).slice(0, 19)) });
+    }
+
+    // A signed-in client: move a session to another open time
+    if (body.action === "move") {
+      const a = await myAppointment(req, body.id);
+      const start = String(body.start || "").slice(0, 19);
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(start)) throw new Oops("Please choose a time.");
+      const sid = Number(a.SessionTypeId);
+      const free = await openTimes(sid, start.slice(0, 10), 1, false, String(a.Id));
+      if (!free.some((x) => x.start === start)) throw new Oops("Sorry, that time was just taken. Please choose another one.", 409);
+      const end = fromMs(toMs(start) + (toMs(a.EndDateTime) - toMs(a.StartDateTime)));
+      const r = await mb("/appointment/updateappointment", { method: "POST", body: { AppointmentId: Number(a.Id), StartDateTime: start, EndDateTime: end, StaffId: STAFF_ID(), SessionTypeId: sid, SendEmail: true } });
+      cache.clear();
+      await markBooking(a.Id, { starts_at: start, ends_at: end, status: "moved" });
+      const u = r.Appointment || {};
+      return json({ ok: true, appointment: { id: a.Id, start: String(u.StartDateTime || start).slice(0, 19), end: String(u.EndDateTime || end).slice(0, 19) } });
+    }
+
+    // A signed-in client: cancel a session (free up to 24 hours before)
+    if (body.action === "cancel") {
+      const a = await myAppointment(req, body.id);
+      await mb("/appointment/updateappointment", { method: "POST", body: { AppointmentId: Number(a.Id), Execute: "cancel", SendEmail: true } });
+      cache.clear();
+      await markBooking(a.Id, { status: "cancelled" });
+      return json({ ok: true });
     }
 
     throw new Oops("Unknown action.");
