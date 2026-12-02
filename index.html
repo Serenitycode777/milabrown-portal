@@ -140,6 +140,7 @@
       welcomeEyebrow: "Welcome to your Serene Portal", hello: "Hello", welcomeText: "Everything from our work together lives here: your protocols, past sessions and retreats, plus mantras, guides and recordings for your practice.",
       activeProtocols: (n) => `active protocol${n === 1 ? "" : "s"}`, sessionsWith: (n) => `session${n === 1 ? "" : "s"} with Mila`, retreatsN: (n) => `retreat${n === 1 ? "" : "s"}`, libItems: "library items",
       currentProtocol: "Current protocol", openProtocol: "Open protocol", noActive: "No active protocol", noActiveText: "When Mila prepares your personal plan, it will appear here.",
+      sitesTitle: "Mila's websites", sitesEyebrow: "Explore more", subMain: "Main site · sessions & booking", subAstro: "Transits, dasha, nakshatras", subSG: "Twelve patterns to draw", subRetreat: "Private retreat in North Raleigh", subMoon: "Women's circle & events", subMarathon: "Healthy habits, step by step", siteAstro: "Vedic astrology", siteSG: "Sacred geometry", siteRetreat: "“I AM” Retreat", siteMarathon: "21-day marathon",
       lastSession: "Last session", nextSession: "Next session", upcomingPill: "Upcoming", changeSession: "Change or cancel", allSessions: "All sessions", practice: "Practice", yourLibrary: "Your library", libraryText: "Mantras, guides and webinar recordings for every client.", openLibrary: "Open library",
       done: (d, n) => `${d} of ${n} done`,
       modEyebrow: "What Mila offers", modText: "Every practice Mila offers. Ask about any of them at your next session or book directly.", modEmpty: "Modalities will appear here soon.", bookAsk: "Book or ask", favAdd: "Add to favorites", favRemove: "Remove from favorites", favEmpty: "Tap the heart on any item in the library to keep it here.", favFail: "Couldn’t save. Please try again.", bookEyebrow: "Consultations with Mila", bookText: "Sound healing, Ayurveda, Jyotish, VedaPulse and coaching, in person in North Raleigh or on Zoom. Book at least 72 hours ahead; free cancellation up to 24 hours before.", bookBtn: "Book a session", bookLoading: "Loading the calendar…",
@@ -192,6 +193,7 @@
       welcomeEyebrow: "Добро пожаловать в ваш Serene Portal", hello: "Здравствуйте", welcomeText: "Здесь собрано всё о нашей совместной работе: ваши протоколы, прошедшие сессии и ретриты, а также мантры, гайды и записи для практики.",
       activeProtocols: () => "активные протоколы", sessionsWith: () => "сессии с Милой", retreatsN: () => "ретриты", libItems: "материалы в библиотеке",
       currentProtocol: "Текущий протокол", openProtocol: "Открыть протокол", noActive: "Нет активного протокола", noActiveText: "Когда Мила подготовит ваш личный план, он появится здесь.",
+      sitesTitle: "Сайты Милы", sitesEyebrow: "Ещё больше", subMain: "Главный сайт · сессии и запись", subAstro: "Транзиты, даши, накшатры", subSG: "Двенадцать узоров для рисования", subRetreat: "Индивидуальный ретрит в North Raleigh", subMoon: "Женский клуб и события", subMarathon: "Полезные привычки шаг за шагом", siteAstro: "Ведическая астрология", siteSG: "Сакральная геометрия", siteRetreat: "Ретрит «I AM»", siteMarathon: "Марафон «21 день»",
       lastSession: "Последняя сессия", nextSession: "Ближайшая сессия", upcomingPill: "Предстоит", changeSession: "Перенести или отменить", allSessions: "Все сессии", practice: "Практика", yourLibrary: "Ваша библиотека", libraryText: "Мантры, гайды и записи вебинаров для всех клиентов.", openLibrary: "Открыть библиотеку",
       done: (d, n) => `выполнено ${d} из ${n}`,
       modEyebrow: "Что предлагает Мила", modText: "Все практики, с которыми работает Мила. Спросите о любой на следующей сессии или запишитесь.", modEmpty: "Практики скоро появятся здесь.", bookAsk: "Записаться или спросить", favAdd: "Добавить в избранное", favRemove: "Убрать из избранного", favEmpty: "Нажмите на сердечко у любого материала, чтобы сохранить его здесь.", favFail: "Не удалось сохранить. Попробуйте ещё раз.", bookEyebrow: "Консультации с Милой", bookText: "Звуковая терапия, аюрведа, Джйотиш, VedaPulse и коучинг — лично в North Raleigh или в Zoom. Запись не позже чем за 72 часа; бесплатная отмена до 24 часов до сессии.", bookBtn: "Записаться", bookLoading: "Загружаем календарь…",
@@ -587,7 +589,23 @@
         ${last ? `<article class="card"><span class="tag">${t.lastSession} · ${fmtDate(last.service_date)}</span><h3>${esc(last.modality)}</h3>${last.notes ? `<p class="muted">${esc(last.notes)}</p>` : ""}<div class="actions"><button class="btn ghost sm" type="button" data-go="services">${t.allSessions}</button></div></article>` : ""}
         <article class="card"><span class="tag">${t.practice}</span><h3>${t.yourLibrary}</h3><p class="muted">${t.libraryText}</p><div class="actions"><button class="btn ghost sm" type="button" data-go="library">${t.openLibrary}</button></div></article>
         ${myArticles().length ? (() => { const a = myArticles()[0]; return `<article class="card"><span class="tag">${t.latestArticle} · ${fmtDate(a.published_on)}</span><h3>${esc(a.title)}</h3>${a.excerpt ? `<p class="muted">${esc(a.excerpt)}</p>` : ""}<div class="actions"><button class="btn ghost sm" type="button" data-go="blog/${esc(a.id)}">${t.readArticle}</button></div></article>`; })() : ""}
-      </div>`;
+      </div>${sitesHtml()}`;
+  }
+  // Mila's websites: buttons on the home page (Russian pages for Russian-language clients)
+  function sitesHtml() {
+    const t = T(), ru = getLang() === "ru";
+    // [title, subtitle, link, icon, accent colour]
+    const S = [
+      ["milabrown.pro", t.subMain, "https://milabrown.pro/", '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>', "#5b4b88"],
+      [t.siteAstro, t.subAstro, "https://milabrown.pro/vedicastrology/" + (ru ? "?lang=ru" : ""), '<g transform="rotate(-22 12 12)"><ellipse cx="12" cy="12" rx="10.4" ry="3.1"/><circle class="bg" cx="12" cy="12" r="5.4"/><path d="M1.6 12a10.4 3.1 0 0 0 20.8 0"/></g><path d="M9.2 10.4c.8-.9 2-1.4 3.3-1.4" opacity=".6"/>', "#3d3168"],
+      [t.siteSG, t.subSG, "https://milabrown.pro/sacredgeometry/", '<path d="M12 2.5 3.5 16l8.5 3 8.5-3zM12 2.5v16.5"/><path d="M3.5 16h17M12 5 3.5 8M12 5l8.5 3" opacity=".45" stroke-width="1.1"/><path d="M12 21.5 3.5 8h17zM12 21.5V19"/>', "#b8913f"],
+      [t.siteRetreat, t.subRetreat, ru ? "https://retreat.milabrown.pro/rus" : "https://retreat.milabrown.pro/", '<path d="M12 3.5c-1.4 1-2.2 3.2-2.4 5.6l-.5 4.2c-.2 1.7-1 3.2-2.3 4.3L5 19.2"/><path d="M12 3.5c1.4 1 2.2 3.2 2.4 5.6l.5 4.2c.2 1.7 1 3.2 2.3 4.3l1.8 1.6"/><path d="M12 3.5V16"/><path d="M9.6 10.5c1.3.6 2.1 1.8 2.4 3.3M14.4 10.5c-1.3.6-2.1 1.8-2.4 3.3"/><path d="M3.6 17.8l3.4 3.4M20.4 17.8 17 21.2"/>', "#336575"],
+      ["Serenity Moon", t.subMoon, "https://serenitymoonevents.com/", '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>', "#7a5aa6"],
+      [t.siteMarathon, t.subMarathon, ru ? "https://marathon.serenitymoonevents.com/" : "https://marathon.serenitymoonevents.com/eng/", '<path d="M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z"/><path d="M7.5 12.3l3.1 3.1 6.2-6.8" stroke-width="2.2"/>', "#57a7ac"],
+      ["Instagram", "@milabrown.pro", "https://www.instagram.com/milabrown.pro", '<path d="M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM17.3 6.7h.01"/>', "#c2507a"],
+    ];
+    const ARROW = '<svg class="go-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+    return `<section class="sites"><p class="eyebrow">${t.sitesEyebrow}</p><h3>${t.sitesTitle}</h3><div class="site-btns">${S.map(([l, sub, u, ic, c]) => `<a class="site-btn" style="--acc:${c}" href="${u}" target="_blank" rel="noopener"><span class="site-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg></span><span class="site-tx"><b>${esc(l)}</b><small>${esc(sub)}</small></span>${ARROW}</a>`).join("")}</div></section>`;
   }
 
   // ---------- blog: Mila's articles ----------
