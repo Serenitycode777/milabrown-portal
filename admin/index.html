@@ -406,10 +406,10 @@
 
   function render() {
     const fresh = DB.inquiries.filter((r) => !r.archived && !r.contacted).length;
-    $("nav").innerHTML = NAV.map(([k, t, ic]) => `<button type="button" data-tab="${k}" aria-current="${k === tab ? "page" : "false"}"><svg viewBox="0 0 24 24">${ic}</svg>${t}${k === "requests" && fresh ? `<span class="count badge-new">${fresh}</span>` : ""}${k === "emails" && unread() ? `<span class="count badge-new">${unread()}</span>` : ""}</button>`).join("");
+    $("nav").innerHTML = NAV.map(([k, t, ic]) => `<button type="button" data-tab="${k}" aria-current="${k === tab ? "page" : "false"}"><svg viewBox="0 0 24 24">${ic}</svg>${t}${k === "requests" && fresh ? `<span class="count badge-new">${fresh}</span>` : ""}${k === "emails" && unread() ? `<span class="count badge-new">${unread()}</span>` : ""}${k === "booking" && newBookings() ? `<span class="count badge-new" title="New sessions waiting for your confirmation">${newBookings()}</span>` : ""}</button>`).join("");
     $("view").innerHTML = ({ requests: vRequests, clients: vClients, library: vLibrary, blog: vBlog, shop: vShop, modalities: vModalities, retreats: vRetreats, booking: vBooking, emails: vEmails, archive: vArchive })[tab]();
     if (tab === "booking" && $("mb-book-slot")) $("mb-book-slot").appendChild(bookForm());
-    if (tab === "booking" && mbUp === undefined) loadUpcoming();
+    if (mbUp === undefined) loadUpcoming(); // also feeds the Booking badge and the gold circles in Clients
   }
 
   // ---------- email (sent from mila@milabrown.pro through the send-email function) ----------
@@ -813,17 +813,20 @@
     const all = people().filter((p) => !(p.crm && p.crm.archived));
     const t = todayStr(), s = qs.clients.toLowerCase();
     const upcoming = (p) => p.crm && p.crm.retreat_date && p.crm.retreat_date >= t;
-    const shown = all.filter((p) => (cliFilter === "all" || (cliFilter === "upcoming" ? upcoming(p) : cliFilter === "portal" ? !!p.prof : !upcoming(p))) &&
+    const shown = all.filter((p) => (cliFilter === "all" || (cliFilter === "sessions" ? sessFor(p).length > 0 : cliFilter === "upcoming" ? upcoming(p) : cliFilter === "portal" ? !!p.prof : !upcoming(p))) &&
       (!s || [nameOf(p), p.crm && p.crm.email, p.prof && p.prof.email, p.crm && p.crm.categories, p.crm && p.crm.notes].join(" ").toLowerCase().includes(s)));
-    const list = `<div class="clients-col">${search("clients", "Search clients…")}${chips("cli", cliFilter, [["all", "All"], ["upcoming", "Upcoming"], ["past", "Past"], ["portal", "In Serene Portal"]])}
+    const stats = `${all.length} clients · ${all.filter((x) => sessFor(x).length).length} with booked sessions · ${all.filter(upcoming).length} upcoming retreats · ${all.filter((x) => x.prof).length} in Serene Portal`;
+    const list = `<div class="clients-col"><p class="small muted" style="margin:0 0 10px">${stats}</p>${search("clients", "Search clients…")}${chips("cli", cliFilter, [["all", "All"], ["sessions", "Booked sessions"], ["upcoming", "Upcoming"], ["past", "Past"], ["portal", "In Serene Portal"]])}
       <button class="btn sm" type="button" data-newclient style="width:100%;margin-bottom:10px">+ New client</button>
-      <div class="clients">${shown.map((p) => `<button type="button" data-sel="${esc(p.key)}" aria-current="${p.key === sel && !draft}"><b style="font-weight:500">${esc(nameOf(p))}</b>
+      <div class="clients">${shown.map((p) => { const ss = sessFor(p); return `<button type="button" data-sel="${esc(p.key)}" aria-current="${p.key === sel && !draft}"><b style="font-weight:500">${esc(nameOf(p))}${ss.length ? " " + SESS_DOT : ""}</b>
         <small>${esc((p.crm && p.crm.email) || (p.prof && p.prof.email) || "no email")}</small>
-        <span class="mini">${p.prof ? `<i class="dot on" title="Has Serene Portal access"></i>Serene Portal` : `<i class="dot"></i>Not invited`}${p.crm && p.crm.retreat_date ? ` · ${fmtDate(p.crm.retreat_date)}` : ""}${p.crm && p.crm.categories ? ` · ${esc(p.crm.categories)}` : ""}</span></button>`).join("") || `<p class="muted small">No clients match.</p>`}</div></div>`;
+        <span class="mini">${p.prof ? `<i class="dot on" title="Has Serene Portal access"></i>Serene Portal` : `<i class="dot"></i>Not invited`}${p.crm && p.crm.retreat_date ? ` · ${fmtDate(p.crm.retreat_date)}` : ""}${p.crm && p.crm.categories ? ` · ${esc(p.crm.categories)}` : ""}</span>${ss.length ? `<span class="mini sess-mini">${SESS_DOT}Session ${esc(upWhen(ss[0].start))}${ss.length > 1 ? ` · +${ss.length - 1} more` : ""}</span>` : ""}</button>`; }).join("") || `<p class="muted small">No clients match.</p>`}</div></div>`;
     const p = draft ? { key: "draft", crm: null, prof: null } : all.find((x) => x.key === sel);
-    const sub = `${all.length} clients · ${all.filter(upcoming).length} upcoming retreats · ${all.filter((x) => x.prof).length} in Serene Portal`;
-    if (!p) return head("Clients", "Clients", sub) + `<div class="split">${list}<div class="empty">Pick a client on the left, or add a new one.</div></div>`;
-    return head("Clients", draft ? "New client" : esc(nameOf(p)), draft ? "Fill in the card and save." : sub) + `<div class="split">${list}<div>${clientDetail(p)}</div></div>`;
+    // client details first (next to the menu, right under the name), the list of all clients on the right
+    if (!p) return head("Clients", "Clients", stats) + `<div class="split split-r"><div class="empty">Pick a client on the right, or add a new one.</div>${list}</div>`;
+    const c = p.crm || {}, pr = p.prof || {};
+    const sub = draft ? "Fill in the card and save." : [c.email || pr.email, c.phone || pr.phone, p.prof ? "Serene Portal" : "Not in Serene Portal yet", c.categories].filter(Boolean).map(esc).join(" · ");
+    return head("Clients", draft ? "New client" : esc(nameOf(p)), sub) + `<div class="split split-r"><div>${clientDetail(p)}</div>${list}</div>`;
   }
 
   // Collapsible sections on the client page (remember which ones are open)
@@ -847,7 +850,9 @@
     if (draft) return formHtml("milabrownclients", "Client card (new)", crmRow, btns);
     const c = p.crm || crmRow || {};
     const cardMeta = [c.email, c.phone, c.format, c.retreat_date ? "Retreat " + fmtDate(c.retreat_date) : "", c.categories].filter(Boolean).map(esc).join(" · ");
-    let html = fold("card", p.crm ? "Client card" : "Client card (new)", cardMeta, bare(formHtml("milabrownclients", "", p.crm ? p.crm : crmRow, btns)));
+    const ss = sessFor(p);
+    let html = (ss.length ? `<div class="panel sess-panel"><h3>${SESS_DOT}Booked sessions</h3><div class="list">${ss.map((a) => `<div class="item"><div><b>${esc(a.name || "Session")}</b> <span class="muted small">· ${esc(upWhen(a.start))} (North Raleigh)</span> ${isConfirmed(a) ? '<span class="pill" style="border:2px solid #2e8b57;color:#1f6b40">confirmed</span>' : '<span class="pill paused">not confirmed</span>'} ${a.mbPaid || mbPaid[String(a.id)] ? '<span class="pill" style="border:2px solid #2e8b57;color:#1f6b40">paid</span>' : '<span class="pill paused">not paid</span>'}</div><div class="actions" style="margin:0;flex:none"><button class="btn ghost sm" type="button" data-tab="booking">Manage in Booking</button></div></div>`).join("")}</div></div>` : "") +
+      fold("card", p.crm ? "Client card" : "Client card (new)", cardMeta, bare(formHtml("milabrownclients", "", p.crm ? p.crm : crmRow, btns)));
     const email = (p.crm && p.crm.email) || (p.prof && p.prof.email);
     if (email) {
       const sent = mailsTo(email), got = repliesFrom(email);
@@ -1036,8 +1041,32 @@
       const added = await autoAddConfirmed();
       if (added) toast(`Added ${added} confirmed session${added > 1 ? "s" : ""} to clients' services in the portal`);
     } catch (x) { mbUp = []; mbUpErr = x.message || "Couldn't load Mindbody."; }
-    if (tab === "booking") render();
+    if (tab === "booking" || (tab === "clients" && !draft && !Object.keys(editing).length)) render(); else bookingBadge();
   }
+  // Booking badge: new sessions that still need your confirmation
+  function newBookings() { return (mbUp || []).filter((a) => !isConfirmed(a)).length; }
+  function bookingBadge() {
+    const nb = document.querySelector('#nav [data-tab="booking"]'); if (!nb) return;
+    const c = nb.querySelector(".count"), n = newBookings();
+    if (n) { if (c) c.textContent = n; else nb.insertAdjacentHTML("beforeend", `<span class="count badge-new" title="New sessions waiting for your confirmation">${n}</span>`); } else if (c) c.remove();
+  }
+  // check Mindbody for new bookings every 5 minutes (not while you're typing or in the middle of an action)
+  setInterval(() => {
+    const a = document.activeElement;
+    if (DEMO || document.hidden || upAct || mbLinkOpen || tab === "booking" || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+    if (mbUp) loadUpcoming();
+  }, 5 * 60e3);
+  // a client's upcoming Mindbody sessions (same email, or linked to their portal account)
+  function sessFor(p) {
+    if (!mbUp || !mbUp.length) return [];
+    const mails = [p.crm && p.crm.email, p.prof && p.prof.email].map((x) => key(x)).filter(Boolean);
+    return mbUp.filter((a) => {
+      if (mails.includes(key(a.client && a.client.email))) return true;
+      const l = mbLinks.find((x) => String(x.mb_client_id) === String(a.client && a.client.id));
+      return !!(l && mails.includes(key(l.email)));
+    });
+  }
+  const SESS_DOT = '<i class="sess-dot" aria-hidden="true"></i>';
   // which portal account sees this session: same email, or linked by Mila
   function portalFor(a) {
     const em = key(a.client && a.client.email);
