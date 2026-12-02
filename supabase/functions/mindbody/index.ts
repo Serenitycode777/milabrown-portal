@@ -289,6 +289,15 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+    // Admin: confirm a session in Mindbody (the admin then adds it to the client's services in the portal)
+    if (body.action === "confirm") {
+      if (!admin) throw new Oops("Please sign in as the admin.", 403);
+      const a = await anyAppointment(body.id);
+      if (!/confirm|arrived|completed/i.test(a.Status || "")) await mb("/appointment/updateappointment", { method: "POST", body: { AppointmentId: Number(a.Id), Execute: "confirm", SendEmail: false } });
+      cache.clear();
+      return json({ ok: true, status: "Confirmed" });
+    }
+
     // Admin: mark a session paid (or not paid) — for payments taken outside Mindbody
     if (body.action === "paid") {
       if (!admin) throw new Oops("Please sign in as the admin.", 403);
