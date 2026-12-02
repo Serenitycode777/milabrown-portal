@@ -44,6 +44,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--indigo);padding:0
 .login-card .flower{width:120px;height:120px;margin:0 auto -4px;animation:spin 90s linear infinite}
 .login-card h1{font-size:2.6rem}
 .login-card form{display:grid;gap:12px;text-align:left}
+.code-box{display:grid;gap:10px;margin-top:16px;text-align:left}.code-box[hidden]{display:none}
 .note{font-size:.9rem;padding:12px 14px;border-radius:12px;background:#e7f7f8;color:var(--lagoon)}
 .note.err{background:#f8e9ee;color:var(--danger)}
 @keyframes spin{to{rotate:360deg}}
