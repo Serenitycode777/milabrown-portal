@@ -27,7 +27,7 @@ window.S = (function () {
     const x = new Date(d + (d.length === 10 ? "T12:00:00" : ""));
     return isNaN(x) ? esc(d) : x.toLocaleDateString(lang === "ru" ? "ru-RU" : "en-US", { month: "short", day: "numeric", year: "numeric" });
   };
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // local date, not UTC
 
   function toast(msg) {
     let t = document.querySelector(".toast");
