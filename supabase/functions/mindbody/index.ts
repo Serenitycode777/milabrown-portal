@@ -129,7 +129,13 @@ async function myClientIds(req: Request) {
   const email = String(u?.user?.email || "").trim().toLowerCase();
   if (!email) throw new Oops("Please sign in.", 401);
   const found = await mb("/client/clients", { query: { "request.searchText": email, "request.limit": 20 } });
-  return (found.Clients || []).filter((c: any) => String(c.Email || "").toLowerCase() === email).map((c: any) => String(c.Id));
+  const ids = (found.Clients || []).filter((c: any) => String(c.Email || "").toLowerCase() === email).map((c: any) => String(c.Id));
+  // plus any Mindbody client Mila linked to this portal account in the admin (when the emails differ)
+  try {
+    const { data } = await sb.from("mb_links").select("mb_client_id").eq("email", email);
+    for (const x of data || []) if (x.mb_client_id && !ids.includes(String(x.mb_client_id))) ids.push(String(x.mb_client_id));
+  } catch (_) { /* table not created yet */ }
+  return ids;
 }
 const canChange = (start: string) => toMs(start) - toMs(siteNow()) >= CHANGE_HOURS * 3600e3;
 // one of the client's own upcoming sessions, still far enough ahead to move or cancel
@@ -236,6 +242,40 @@ Deno.serve(async (req) => {
       } catch (_) { /* table not created yet: booking is still made */ }
 
       return json({ ok: true, appointment: { id: a.Id || null, start: a.StartDateTime || start, end: a.EndDateTime || null }, sandbox: SANDBOX() });
+    }
+
+    // Admin: every upcoming appointment in Mindbody (however it was booked), with the client's Mindbody details
+    if (body.action === "upcoming") {
+      if (!admin) throw new Oops("Please sign in as the admin.", 403);
+      const now = siteNow(), until = fromMs(toMs(now) + 90 * 864e5);
+      const q = { "request.startDate": now, "request.endDate": until, "request.limit": 200 };
+      const r = await mb("/appointment/staffappointments", { query: q }).catch(() => mb("/appointment/staffappointments", { query: { ...q, "request.staffIds": [STAFF_ID()] } }));
+      const appts = (r.Appointments || []).filter((a: any) => !/cancel|noshow/i.test(a.Status || ""));
+      const cids = [...new Set(appts.map((a: any) => String(a.ClientId)).filter(Boolean))];
+      const clients: Record<string, any> = {};
+      for (let i = 0; i < cids.length; i += 50) {
+        const c = await mb("/client/clients", { query: { "request.clientIds": cids.slice(i, i + 50), "request.limit": 200 } });
+        for (const x of c.Clients || []) clients[String(x.Id)] = { id: String(x.Id), first: x.FirstName || "", last: x.LastName || "", email: String(x.Email || "").toLowerCase(), phone: x.MobilePhone || x.HomePhone || "" };
+      }
+      let links: any[] = [];
+      try { const { data } = await createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY")).from("mb_links").select("email, mb_client_id"); links = data || []; } catch (_) {}
+      const list = appts.map((a: any) => {
+        const sid = Number(a.SessionTypeId);
+        return { id: a.Id, service: sid, name: (SERVICES[sid] && SERVICES[sid].name) || (a.SessionType && a.SessionType.Name) || null, start: String(a.StartDateTime).slice(0, 19), end: String(a.EndDateTime || "").slice(0, 19), status: a.Status || "", staffId: a.StaffId, client: clients[String(a.ClientId)] || { id: String(a.ClientId) } };
+      }).sort((a: any, b: any) => a.start.localeCompare(b.start));
+      return json({ ok: true, tz: TZ, appointments: list, links });
+    }
+
+    // Admin: show a Mindbody client's sessions in a portal account whose email is different (or undo it)
+    if (body.action === "link") {
+      if (!admin) throw new Oops("Please sign in as the admin.", 403);
+      const email = String(body.email || "").trim().toLowerCase(), cid = String(body.clientId || "").trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !cid) throw new Oops("Choose a portal account.");
+      const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
+      const { error } = body.remove ? await db.from("mb_links").delete().eq("email", email).eq("mb_client_id", cid)
+        : await db.from("mb_links").upsert({ email, mb_client_id: cid }, { onConflict: "email,mb_client_id" });
+      if (error) throw new Oops("Couldn't save the link. Has the mb_links table been created? " + error.message, 500);
+      return json({ ok: true });
     }
 
     // A signed-in client (Serene Portal): their upcoming sessions, straight from Mindbody
