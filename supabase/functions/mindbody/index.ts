@@ -298,6 +298,20 @@ Deno.serve(async (req) => {
       return json({ ok: true, status: "Confirmed" });
     }
 
+    // Admin: retail products in Mindbody, to add them to the website shop
+    if (body.action === "products") {
+      if (!admin) throw new Oops("Please sign in as the admin.", 403);
+      const r = await mb("/sale/products", { query: { "request.limit": 200 } });
+      const pick = (x: any, re: RegExp) => { for (const k of Object.keys(x || {})) if (re.test(k) && x[k]) return x[k]; return null; };
+      const img = (x: any) => { const v = pick(x, /image|photo|picture/i); return Array.isArray(v) ? v[0] : typeof v === "string" ? v : null; };
+      const products = (r.Products || []).map((x: any) => ({
+        id: String(x.Id ?? x.ProductId ?? ""), name: x.Name || "", price: x.OnlinePrice ?? x.Price ?? null,
+        short: x.ShortDescription || x.ShortDesc || "", long: x.LongDescription || x.LongDesc || x.Description || "",
+        image: img(x), color: (x.Color && (x.Color.Name || x.Color)) || null, size: (x.Size && (x.Size.Name || x.Size)) || null,
+      })).filter((x: any) => x.id && x.name).sort((a: any, b: any) => a.name.localeCompare(b.name));
+      return json({ ok: true, products });
+    }
+
     // Admin: mark a session paid (or not paid) — for payments taken outside Mindbody
     if (body.action === "paid") {
       if (!admin) throw new Oops("Please sign in as the admin.", 403);
