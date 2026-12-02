@@ -73,7 +73,7 @@
   // ---------- helpers ----------
   const split = (v) => String(v || "").split(",").map((x) => x.trim()).filter(Boolean);
   const key = (email) => (email ? "e:" + email.trim().toLowerCase() : "");
-  const todayStr = () => new Date().toISOString().slice(0, 10);
+  const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // local date, not UTC
   const fmtWhen = (v) => { const d = new Date(v); return isNaN(d) ? "" : d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }); };
   const telHref = (p) => "tel:" + String(p).replace(/[^\d+]/g, "");
 
@@ -289,6 +289,7 @@
     DB.bookings = [
       { id: "b1", created_at: new Date().toISOString(), first_name: "Irina", last_name: "K.", email: "irina@example.com", service_name: "Ayurveda Consultation", starts_at: "2026-11-26T10:00:00", note: "First visit", by_admin: false, sandbox: false },
       { id: "b2", created_at: new Date().toISOString(), first_name: "Anna", last_name: "Example", email: "anna@example.com", service_name: "Sound Healing Bath · Private Session", starts_at: "2026-11-24T19:00:00", by_admin: true, sandbox: false },
+      { id: "b3", created_at: new Date().toISOString(), first_name: "Olga", last_name: "Sample", email: "olga.sample@example.com", phone: "(919) 555-0142", service_name: "Discovery Call", starts_at: "2026-12-08T10:00:00", note: "Found you on Instagram", by_admin: false, sandbox: false },
     ];
     DB.email_inbox = [
       { id: "r1", gmail_id: "demo1", from_email: "anna@example.com", from_name: "Anna Example", subject: "Re: Your protocol for December", body: "Thank you, Mila! I started the morning routine today and already feel calmer. Could we move our session on the 12th to the afternoon?", received_at: new Date(Date.now() - 3 * 3600e3).toISOString(), read: false, has_attachments: false },
@@ -973,6 +974,12 @@
     MBBook.mount(bookEl, { admin: true, demo: DEMO, people: ppl, getToken: async () => { if (!sb) return null; const { data } = await sb.auth.getSession(); return data.session && data.session.access_token; } });
     return bookEl;
   }
+  // Online bookings: open the client card if this person is already a client, otherwise offer to add them
+  function bkClientBtn(b) {
+    if (!b.email) return "";
+    const p = people().find((x) => x.key === key(b.email) && !(x.crm && x.crm.archived));
+    return `<div class="actions" style="margin:0;flex:none">${p ? `<button class="btn ghost sm" type="button" data-openclient="${esc(p.key)}">Open client</button>` : `<button class="btn ghost sm" type="button" data-bkclient="${esc(b.id)}">+ Add as client</button>`}</div>`;
+  }
   function vBooking() {
     const all = people().filter((p) => !(p.crm && p.crm.archived)).map((p) => ({ key: p.key, name: nameOf(p), email: (p.crm && p.crm.email) || (p.prof && p.prof.email) || "" })).filter((p) => p.email).sort((a, b) => a.name.localeCompare(b.name));
     const s = SERVICES.find((x) => String(x.id) === String(bookSvc));
@@ -988,7 +995,7 @@
         </div>
         ${s ? `<p class="small">Booking link for <b>${esc(s.name)}</b>: <a href="${svcLink(s.id)}" target="_blank" rel="noopener">open it ↗</a></p>` : `<p class="small muted">Choose a service to get its link.</p>`}
         <div class="actions"><button class="btn sm" type="button" data-bkmail ${s ? "" : "disabled"}>✉ Email link to client</button><button class="btn ghost sm" type="button" data-bkcopy ${s ? "" : "disabled"}>Copy link</button></div></div>
-      ${DB.bookings.length ? `<div class="panel"><h3>Online bookings</h3><p class="small muted">Sessions booked through the booking form (the appointment itself is in Mindbody).</p><div class="list">${DB.bookings.slice(0, 30).map((b) => `<div class="item"><div><b>${esc([b.first_name, b.last_name].filter(Boolean).join(" ") || b.email)}</b> <span class="muted small">· ${esc(b.email || "")}</span>${b.sandbox ? ' <span class="pill paused">test</span>' : ""}${b.by_admin ? ' <span class="pill">booked by you</span>' : ""}<p class="small">${esc(b.service_name || "Session")} · ${esc(String(b.starts_at || "").replace("T", " ").slice(0, 16))}</p>${b.note ? `<p class="small muted">${esc(b.note)}</p>` : ""}</div></div>`).join("")}</div></div>` : ""}
+      ${DB.bookings.length ? `<div class="panel"><h3>Online bookings</h3><p class="small muted">Sessions booked through the booking form (the appointment itself is in Mindbody).</p><div class="list">${DB.bookings.slice(0, 30).map((b) => `<div class="item"><div><b>${esc([b.first_name, b.last_name].filter(Boolean).join(" ") || b.email)}</b> <span class="muted small">· ${esc(b.email || "")}</span>${b.sandbox ? ' <span class="pill paused">test</span>' : ""}${b.by_admin ? ' <span class="pill">booked by you</span>' : ""}<p class="small">${esc(b.service_name || "Session")} · ${esc(String(b.starts_at || "").replace("T", " ").slice(0, 16))}</p>${b.note ? `<p class="small muted">${esc(b.note)}</p>` : ""}</div>${bkClientBtn(b)}</div>`).join("")}</div></div>` : ""}
       <div class="panel"><h3>All links</h3><div class="list">${SERVICES.map((x) => `<div class="item"><div><b>${esc(x.name)}</b> <span class="muted small">· ${esc(x.meta)}</span></div><div class="actions" style="margin:0;flex:none"><a class="btn ghost sm" href="${svcLink(x.id)}" target="_blank" rel="noopener">Open</a><button class="btn ghost sm" type="button" data-copy="${svcLink(x.id)}">Copy</button></div></div>`).join("")}</div></div>`;
   }
 
@@ -1069,6 +1076,13 @@
     if ((el = T("[data-chip]"))) { const v = el.dataset.v; if (el.dataset.chip === "req") reqFilter = v; else if (el.dataset.chip === "cli") cliFilter = v; else if (el.dataset.chip === "lib") { libAud = v; if (v !== "own") libWho = ""; } else if (el.dataset.chip === "em") emFilter = v; else if (el.dataset.chip === "box") emBox = v; else arcFilter = v; render(); return; }
     if (T("[data-newclient]")) { draft = {}; sel = null; editing = {}; render(); return; }
     if (T("[data-canceldraft]")) { draft = null; render(); return; }
+    if ((el = T("[data-bkclient]"))) {
+      const b = DB.bookings.find((x) => String(x.id) === el.dataset.bkclient); if (!b) return;
+      const when = String(b.starts_at || "").replace("T", " ").slice(0, 16);
+      draft = { name: [b.first_name, b.last_name].filter(Boolean).join(" ") || null, email: b.email, phone: b.phone || null, client_since: todayStr(),
+        notes: `Booked online: ${b.service_name || "Session"}${when ? " · " + when : ""}` + (b.note ? `\n${b.note}` : "") + "\n\n" };
+      tab = "clients"; sel = null; editing = {}; render(); window.scrollTo({ top: 0 }); return;
+    }
     if ((el = T("[data-confirm]"))) {
       const r = DB.inquiries.find((x) => x.id === el.dataset.confirm);
       const fmt = F.milabrownclients[3].o.some(([v]) => v && v === r.format) ? r.format : null;
