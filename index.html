@@ -664,13 +664,18 @@
   function book() {
     const t = T();
     return head(t.bookEyebrow, t.nav.book, t.bookText) +
+      `<div class="panel"><div id="mb-mine"></div></div>` +
       `<div class="panel booking-panel"><div id="mb-book"><p class="muted small">${t.bookLoading}</p></div></div>`;
   }
   function loadBookingWidget() {
     if (current !== "book" || !window.MBBook) return;
     // Booking form: open times from Mindbody, booked without a Mindbody login (falls back to the Mindbody widget until the API is live)
     const p = D.profile || {}, parts = (p.full_name || "").trim().split(/\s+/);
-    MBBook.mount($("mb-book"), { lang: getLang(), demo: DEMO, prefill: { first: parts[0] || "", last: parts.slice(1).join(" "), email: p.email || "", phone: p.phone || "" } });
+    const getToken = async () => { if (!sb) return null; const { data } = await sb.auth.getSession(); return data.session && data.session.access_token; };
+    let mine = null;
+    const showMine = () => { if (!MBBook.mine || !$("mb-mine")) return; if (mine) mine.reload(); else mine = MBBook.mine($("mb-mine"), { lang: getLang(), demo: DEMO, getToken }); };
+    showMine();
+    MBBook.mount($("mb-book"), { lang: getLang(), demo: DEMO, prefill: { first: parts[0] || "", last: parts.slice(1).join(" "), email: p.email || "", phone: p.phone || "" }, onBooked: () => setTimeout(showMine, 1500) });
   }
   const CONSULT = /ayurveda|jyotish|vedic|vedapulse|coaching|mentor|sound/i;
 
