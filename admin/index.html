@@ -992,7 +992,7 @@
     if (!DEMO) { const { error } = await sb.from("client_services").insert(row); if (error && !/duplicate|unique/i.test(error.message)) throw new Error(/mb_appointment_id/.test(error.message) ? "Please run the SQL for client_services first." : error.message); }
     svcDone[String(a.id)] = true;
   }
-  const svcNote = (a) => `${a.name || "Session"} · ${upWhen(a.start)} (North Raleigh time)`;
+  const svcNote = (a) => a.name || "Session"; // no clock time here: the portal shows each client the time in their own time zone
   // sessions confirmed straight in Mindbody: add them to the portal automatically
   async function autoAddConfirmed() {
     if (!svcCol) return 0;
