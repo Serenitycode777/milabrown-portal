@@ -146,7 +146,7 @@
       pickHint: "Tap the small circle on any practice you’d like, then send your request to Mila.", pickTitle: "Request", pickLabel: (x) => `Request ${x}`,
       reqCount: (n) => n === 1 ? "1 practice selected" : `${n} practices selected`, reqNote: "Add a note (optional)", reqSend: "Send request", reqClear: "Clear",
       reqSent: "Request sent. Mila will be in touch.", reqFail: "Couldn’t send. Please try again.",
-      svcEyebrow: "Your history", svcText: "Sessions you've had with Mila, with her notes.", svcEmpty: "Your sessions will be listed here after your first visit.",
+      svcEyebrow: "Your sessions", svcText: "Your booked sessions first, then book a new one. Your history with Mila's notes is at the bottom.", bookNew: "Book a session", svcHistory: "Your history", svcEmpty: "Your sessions will be listed here after your first visit.",
       protEyebrow: "Personal", protText: "Your individual plans from Mila. Tick items off as you go; Mila sees your progress.", protEmpty: "No protocols yet. After your consultation, Mila will add your personal plan here.",
       started: "Started", openPdf: "Open protocol PDF", protocol: "Protocol",
       status: { active: "active", completed: "completed", paused: "paused", attended: "attended", booked: "booked", cancelled: "cancelled" },
@@ -198,7 +198,7 @@
       pickHint: "Нажмите на маленький кружок на понравившейся практике и отправьте запрос Миле.", pickTitle: "Запросить", pickLabel: (x) => `Запросить: ${x}`,
       reqCount: (n) => `Выбрано практик: ${n}`, reqNote: "Комментарий (необязательно)", reqSend: "Отправить запрос", reqClear: "Сбросить",
       reqSent: "Запрос отправлен. Мила свяжется с вами.", reqFail: "Не удалось отправить. Попробуйте ещё раз.",
-      svcEyebrow: "Ваша история", svcText: "Сессии с Милой и её заметки.", svcEmpty: "Ваши сессии появятся здесь после первой встречи.",
+      svcEyebrow: "Ваши сессии", svcText: "Сначала ваши записи, ниже можно записаться на новую сессию. История с заметками Милы внизу.", bookNew: "Записаться на сессию", svcHistory: "История", svcEmpty: "Ваши сессии появятся здесь после первой встречи.",
       protEyebrow: "Лично для вас", protText: "Ваши индивидуальные планы от Милы. Отмечайте выполненное — Мила видит ваш прогресс.", protEmpty: "Протоколов пока нет. После консультации Мила добавит сюда ваш личный план.",
       started: "Начало", openPdf: "Открыть протокол (PDF)", protocol: "Протокол",
       status: { active: "активен", completed: "завершён", paused: "на паузе", attended: "посещён", booked: "забронирован", cancelled: "отменён" },
@@ -228,7 +228,6 @@
   const ICONS = {
     home: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',
     modalities: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="8" r="4"/><circle cx="12" cy="16" r="4"/>',
-    book: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M12 13v4M10 15h4"/>',
     services: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',
     protocols: '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12l2 2 4-4"/>',
     retreats: '<path d="M3 20h18M6 20l6-14 6 14M9.5 13h5"/>',
@@ -471,12 +470,14 @@
   function whoName() { $("who-name").textContent = D.profile.full_name || D.profile.email || ""; }
 
   // ---------- navigation ----------
-  const VIEWS = { home, modalities, book, services, protocols, retreats, library, blog, shop, profile };
+  const VIEWS = { home, modalities, services, protocols, retreats, library, blog, shop, profile };
   let postId = "";
   function go(name) {
     name = String(name || "");
     postId = name.startsWith("blog/") ? decodeURIComponent(name.slice(5)) : "";
     if (postId) name = "blog";
+    let jump = "";
+    if (name === "book") { name = "services"; jump = "book-sec"; } // "Book a session" now lives inside My services
     if (!VIEWS[name]) name = "home";
     current = name;
     applyStatic();
@@ -484,7 +485,8 @@
     const act = document.querySelector('#nav [aria-current="page"]'); if (act && act.scrollIntoView) act.scrollIntoView({ block: "nearest", inline: "nearest" });
     const h = "#" + name + (postId ? "/" + encodeURIComponent(postId) : "");
     if (location.hash !== h) history.replaceState(null, "", h);
-    window.scrollTo({ top: 0 });
+    const j = jump && $(jump);
+    if (j) setTimeout(() => j.scrollIntoView({ block: "start" }), 50); else window.scrollTo({ top: 0 });
   }
   document.addEventListener("click", (e) => {
     const g = e.target.closest("[data-go]");
@@ -581,7 +583,7 @@
       <div class="grid">
         ${active.length ? active.map((p) => `<article class="card"><span class="tag">${t.currentProtocol}</span><h3>${esc(p.title)}</h3>${p.phase ? `<p class="muted">${esc(p.phase)}</p>` : ""}<div data-bar="${p.id}">${progress(p)}</div><div class="actions"><button class="btn sm" type="button" data-go="protocols">${t.openProtocol}</button></div></article>`).join("")
           : `<article class="card"><span class="tag">${t.nav.protocols}</span><h3>${t.noActive}</h3><p class="muted">${t.noActiveText}</p></article>`}
-        ${next ? `<article class="card"><span class="tag">${t.nextSession} · ${fmtDate(next.service_date)}</span><h3>${esc(next.modality)}</h3>${next.notes ? `<p class="muted">${esc(next.notes)}</p>` : ""}<div class="actions"><button class="btn sm" type="button" data-go="book">${t.changeSession}</button><button class="btn ghost sm" type="button" data-go="services">${t.allSessions}</button></div></article>` : ""}
+        ${next ? `<article class="card"><span class="tag">${t.nextSession} · ${fmtDate(next.service_date)}</span><h3>${esc(next.modality)}</h3>${next.notes ? `<p class="muted">${esc(next.notes)}</p>` : ""}<div class="actions"><button class="btn sm" type="button" data-go="services">${t.changeSession}</button><button class="btn ghost sm" type="button" data-go="services">${t.allSessions}</button></div></article>` : ""}
         ${last ? `<article class="card"><span class="tag">${t.lastSession} · ${fmtDate(last.service_date)}</span><h3>${esc(last.modality)}</h3>${last.notes ? `<p class="muted">${esc(last.notes)}</p>` : ""}<div class="actions"><button class="btn ghost sm" type="button" data-go="services">${t.allSessions}</button></div></article>` : ""}
         <article class="card"><span class="tag">${t.practice}</span><h3>${t.yourLibrary}</h3><p class="muted">${t.libraryText}</p><div class="actions"><button class="btn ghost sm" type="button" data-go="library">${t.openLibrary}</button></div></article>
         ${myArticles().length ? (() => { const a = myArticles()[0]; return `<article class="card"><span class="tag">${t.latestArticle} · ${fmtDate(a.published_on)}</span><h3>${esc(a.title)}</h3>${a.excerpt ? `<p class="muted">${esc(a.excerpt)}</p>` : ""}<div class="actions"><button class="btn ghost sm" type="button" data-go="blog/${esc(a.id)}">${t.readArticle}</button></div></article>`; })() : ""}
@@ -705,14 +707,8 @@
   });
 
   // Booking: Mindbody appointments widget (same calendar as milabrown.pro)
-  function book() {
-    const t = T();
-    return head(t.bookEyebrow, t.nav.book, t.bookText) +
-      `<div class="panel"><div id="mb-mine"></div></div>` +
-      `<div class="panel booking-panel"><div id="mb-book"><p class="muted small">${t.bookLoading}</p></div></div>`;
-  }
   function loadBookingWidget() {
-    if (current !== "book" || !window.MBBook) return;
+    if (current !== "services" || !window.MBBook) return;
     // Booking form: open times from Mindbody, booked without a Mindbody login (falls back to the Mindbody widget until the API is live)
     const p = D.profile || {}, parts = (p.full_name || "").trim().split(/\s+/);
     const getToken = async () => { if (!sb) return null; const { data } = await sb.auth.getSession(); return data.session && data.session.access_token; };
@@ -733,11 +729,16 @@
         ${CONSULT.test(m.title) ? `<div class="actions"><button class="btn ghost sm" type="button" data-go="book">${t.bookBtn}</button></div>` : m.booking_url ? `<div class="actions"><a class="btn ghost sm" href="${esc(m.booking_url)}" target="_blank" rel="noopener">${t.bookAsk}</a></div>` : ""}</article>`).join("")}</div>`;
   }
 
+  // My services: 1) booked sessions (from Mindbody, with change / cancel)  2) book a session  3) history with Mila's notes
   function services() {
     const t = T(), h = head(t.svcEyebrow, t.nav.services, t.svcText);
-    if (!D.services.length) return h + empty(t.svcEmpty);
-    const soon = (s) => s.service_date && s.service_date >= today();
-    return h + `<div class="timeline">${D.services.map((s) => `<article class="row"><p class="date">${fmtDate(s.service_date)}</p><div><h3>${esc(s.modality)}${soon(s) ? ` <span class="pill active" style="vertical-align:middle">${t.upcomingPill}</span>` : ""}</h3>${s.notes ? `<p class="muted">${esc(s.notes)}</p>` : ""}${soon(s) ? `<div class="actions"><button class="btn ghost sm" type="button" data-go="book">${t.changeSession}</button></div>` : ""}</div><span></span></article>`).join("")}</div>`;
+    const past = D.services.filter((s) => !s.service_date || s.service_date < today());
+    const hist = past.length ? `<div class="timeline">${past.map((s) => `<article class="row"><p class="date">${fmtDate(s.service_date)}</p><div><h3>${esc(s.modality)}</h3>${s.notes ? `<p class="muted">${esc(s.notes)}</p>` : ""}</div><span></span></article>`).join("")}</div>` : empty(t.svcEmpty);
+    return h +
+      `<div class="panel"><div id="mb-mine"></div></div>` +
+      `<h3 id="book-sec" style="font-size:1.6rem;margin:30px 0 12px;scroll-margin-top:90px">${t.bookNew}</h3>` +
+      `<div class="panel booking-panel"><div id="mb-book"><p class="muted small">${t.bookLoading}</p></div></div>` +
+      `<h3 style="font-size:1.6rem;margin:30px 0 12px">${t.svcHistory}</h3>${hist}`;
   }
 
   function protocols() {
