@@ -976,7 +976,34 @@
     return bookEl;
   }
   // Upcoming sessions straight from Mindbody (however they were booked), and which portal account sees each one
-  let mbUp, mbUpErr = "", mbLinks = [], mbLinkOpen = null, mbPaid = {}, upAct = null;
+  let mbUp, mbUpErr = "", mbLinks = [], mbLinkOpen = null, mbPaid = {}, upAct = null, svcDone = {}, svcCol = true;
+  // which portal service (modality) a Mindbody session belongs to
+  const SVC_WORDS = { 8: ["discovery", "consult", "ayurveda"], 11: ["ayurveda"], 12: ["jyotish", "astrolog"], 13: ["vedapulse", "pulse"], 15: ["vedapulse", "pulse"], 14: ["coaching", "mentor"], 16: ["sound"] };
+  function guessModality(a) {
+    const words = SVC_WORDS[a.service] || String(a.name || "").toLowerCase().split(/[^a-zа-яё]+/).filter((w) => w.length > 4);
+    for (const w of words) { const m = DB.modalities.find((x) => (x.title || "").toLowerCase().includes(w)); if (m) return m.title; }
+    return "";
+  }
+  const isConfirmed = (a) => /confirm|arrived|completed/i.test(a.status || "");
+  // add a confirmed session to the client's services in the portal (once)
+  async function addToServices(a, modality, notes) {
+    const pf = portalFor(a); if (!pf) throw new Error("This client has no portal account yet. Link or invite them first.");
+    const row = { client_id: pf.prof.id, modality, service_date: a.start.slice(0, 10), notes: notes || null, mb_appointment_id: String(a.id) };
+    if (!DEMO) { const { error } = await sb.from("client_services").insert(row); if (error && !/duplicate|unique/i.test(error.message)) throw new Error(/mb_appointment_id/.test(error.message) ? "Please run the SQL for client_services first." : error.message); }
+    svcDone[String(a.id)] = true;
+  }
+  const svcNote = (a) => `${a.name || "Session"} · ${upWhen(a.start)} (North Raleigh time)`;
+  // sessions confirmed straight in Mindbody: add them to the portal automatically
+  async function autoAddConfirmed() {
+    if (!svcCol) return 0;
+    let n = 0;
+    for (const a of mbUp || []) {
+      if (!isConfirmed(a) || svcDone[String(a.id)] || !portalFor(a)) continue;
+      const m = guessModality(a); if (!m) continue;
+      try { await addToServices(a, m, svcNote(a)); n++; } catch (x) { break; }
+    }
+    return n;
+  }
   const PAY_METHODS = ["Zelle", "PayPal", "Stripe", "Card", "Cash", "Venmo", "Other"];
   async function mbCall(body) {
     const { data } = await sb.auth.getSession(); const tok = data.session && data.session.access_token;
@@ -993,12 +1020,21 @@
           { id: 901, service: 11, name: "Ayurveda Consultation", start: d(3, 10), end: d(3, 11), status: "Booked", mbPaid: false, client: { id: "100045", first: "Lena", last: "Clark", email: "lenaclark77@example.com", phone: "" } },
           { id: 902, service: 16, name: "Sound Healing Bath · Private Session", start: d(5, 19), end: d(5, 20), status: "Confirmed", mbPaid: true, client: { id: "100012", first: "Anna", last: "Example", email: "anna@example.com" } },
           { id: 903, service: 8, name: "Discovery Call", start: d(8, 15), end: d(8, 15 + 20 / 60), status: "Booked", mbPaid: false, client: { id: "100051", first: "Olga", last: "Sample", email: "olga.sample@example.com" } },
+          { id: 904, service: 12, name: "Jyotish · Vedic Astrology Reading", start: d(9, 11), end: d(9, 13), status: "Booked", mbPaid: false, client: { id: "100060", first: "Тамара", last: "Касеева", email: "tamara.sample@example.com" } },
         ];
+        if (!DB.profiles.some((p) => p.id === "demo-tamara")) DB.profiles.push({ id: "demo-tamara", email: "tamara.sample@example.com", full_name: "Тамара Касеева", language: "ru" });
         mbPaid = { 903: { method: "Zelle" } };
       } else {
         const r = await mbCall({ action: "upcoming" }); mbUp = r.appointments || []; mbLinks = r.links || [];
         mbPaid = {}; (r.paid || []).forEach((x) => (mbPaid[x.appointment_id] = x));
+        svcDone = {};
+        if (mbUp.length) {
+          const { data, error } = await sb.from("client_services").select("mb_appointment_id").in("mb_appointment_id", mbUp.map((a) => String(a.id)));
+          svcCol = !error; (data || []).forEach((x) => (svcDone[x.mb_appointment_id] = true));
+        }
       }
+      const added = await autoAddConfirmed();
+      if (added) toast(`Added ${added} confirmed session${added > 1 ? "s" : ""} to clients' services in the portal`);
     } catch (x) { mbUp = []; mbUpErr = x.message || "Couldn't load Mindbody."; }
     if (tab === "booking") render();
   }
@@ -1021,6 +1057,13 @@
   function upActBox(a) {
     if (!upAct || String(upAct.id) !== String(a.id)) return "";
     const err = upAct.err ? `<p class="small" style="color:#a33a3a;margin:0">${esc(upAct.err)}</p>` : "";
+    if (upAct.mode === "confirm") {
+      const pf = portalFor(a), conf = isConfirmed(a), g = guessModality(a);
+      const mods = DB.modalities.map((m) => m.title);
+      return `<div style="margin-top:10px;display:grid;gap:10px"><p class="small" style="margin:0">${conf ? "" : "Confirm this session in Mindbody. "}${pf ? `It's added to <b>${esc(pf.prof.full_name || pf.prof.email)}</b>'s services in the portal.` : "This client has no portal account, so it can't be added to portal services yet (use “Link to portal” or invite them)."}</p>
+        ${pf ? `<div class="fgrid"><label class="wide">Service in the portal<select data-upmod><option value="">Choose…</option>${mods.map((m) => `<option ${m === g ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></label><label class="wide">Note the client sees<textarea data-upnote rows="2">${esc(svcNote(a))}</textarea></label></div>` : ""}${err}
+        <div class="actions"><button class="btn sm" type="button" data-upgo="confirm" ${upAct.busy ? "disabled" : ""}>${upAct.busy ? "Saving…" : conf ? "Add to services" : pf ? "Confirm and add to services" : "Confirm session"}</button><button class="btn ghost sm" type="button" data-upclose>Cancel</button></div></div>`;
+    }
     if (upAct.mode === "paid") return `<div class="fgrid" style="margin-top:10px"><label>How was it paid?<select data-uppaymethod>${PAY_METHODS.map((x) => `<option>${x}</option>`).join("")}</select></label></div>${err}
       <div class="actions"><button class="btn sm" type="button" data-upgo="paid">Mark as paid</button><button class="btn ghost sm" type="button" data-upclose>Cancel</button></div>`;
     if (upAct.mode === "cancel") return `<div style="margin-top:10px;display:grid;gap:8px"><p class="small" style="margin:0">Cancel this session in Mindbody? ${esc((a.client && a.client.first) || "The client")} gets Mindbody's cancellation email.</p>${err}
@@ -1047,9 +1090,12 @@
       link = `<div class="fgrid" style="margin-top:8px"><label>Show this client's Mindbody sessions in the portal of<select data-mblinksel="${esc(c.id)}"><option value="">Choose a portal account…</option>${opts.map((p) => `<option value="${esc(p.email)}" ${[c.first, c.last].join(" ").trim() && (p.full_name || "").toLowerCase().includes(String(c.last || c.first).toLowerCase()) ? "selected" : ""}>${esc(p.full_name || p.email)} · ${esc(p.email)}</option>`).join("")}</select></label></div>
         <div class="actions"><button class="btn sm" type="button" data-mblinkgo="${esc(c.id)}">Link</button><button class="btn ghost sm" type="button" data-mblinkopen="">Cancel</button></div>`;
     }
-    const open = upAct && String(upAct.id) === String(a.id);
-    return `<div class="item" style="flex-wrap:wrap"><div style="flex:1 1 420px"><b>${esc(who)}</b> <span class="muted small">· ${esc(c.email || "no email in Mindbody")}</span> ${pd.pill} ${portal}<p class="small">${esc(a.name || "Session")} · <b>${esc(upWhen(a.start))}</b>${a.status && !/booked/i.test(a.status) ? ` · ${esc(a.status)}` : ""}</p>${!pf && c.email ? `<p class="small muted">The portal shows sessions by email. No portal account uses ${esc(c.email)}.</p>` : ""}${link}${upActBox(a)}</div>
-      <div class="actions" style="margin:0;flex:none;flex-wrap:wrap;justify-content:flex-end">${open ? "" : `<button class="btn ghost sm" type="button" data-upact="move" data-id="${esc(a.id)}">Reschedule</button><button class="btn ghost sm" type="button" data-upact="cancel" data-id="${esc(a.id)}">Cancel</button>${pd.btn}`}${!pf && String(mbLinkOpen) !== String(a.id) && DB.profiles.length ? `<button class="btn ghost sm" type="button" data-mblinkopen="${esc(a.id)}">Link to portal</button>` : ""}${crm ? `<button class="btn ghost sm" type="button" data-openclient="${esc(crm.key)}">Open client</button>` : ""}</div></div>`;
+    const open = upAct && String(upAct.id) === String(a.id), conf = isConfirmed(a), inSvc = svcDone[String(a.id)];
+    const confPill = conf ? '<span class="pill" style="border:2px solid #2e8b57;color:#1f6b40">confirmed</span>' : '<span class="pill paused">not confirmed</span>';
+    const svcPill = inSvc ? ' <span class="pill">in the client\'s services</span>' : "";
+    const confBtn = !conf ? `<button class="btn sm" type="button" data-upact="confirm" data-id="${esc(a.id)}">Confirm</button>` : (!inSvc && pf ? `<button class="btn ghost sm" type="button" data-upact="confirm" data-id="${esc(a.id)}">Add to services</button>` : "");
+    return `<div class="item" style="flex-wrap:wrap"><div style="flex:1 1 420px"><b>${esc(who)}</b> <span class="muted small">· ${esc(c.email || "no email in Mindbody")}</span> ${confPill} ${pd.pill} ${portal}${svcPill}<p class="small">${esc(a.name || "Session")} · <b>${esc(upWhen(a.start))}</b>${a.status && !/booked|confirm/i.test(a.status) ? ` · ${esc(a.status)}` : ""}</p>${!pf && c.email ? `<p class="small muted">The portal shows sessions by email. No portal account uses ${esc(c.email)}.</p>` : ""}${link}${upActBox(a)}</div>
+      <div class="actions" style="margin:0;flex:none;flex-wrap:wrap;justify-content:flex-end">${open ? "" : `${confBtn}<button class="btn ghost sm" type="button" data-upact="move" data-id="${esc(a.id)}">Reschedule</button><button class="btn ghost sm" type="button" data-upact="cancel" data-id="${esc(a.id)}">Cancel</button>${pd.btn}`}${!pf && String(mbLinkOpen) !== String(a.id) && DB.profiles.length ? `<button class="btn ghost sm" type="button" data-mblinkopen="${esc(a.id)}">Link to portal</button>` : ""}${crm ? `<button class="btn ghost sm" type="button" data-openclient="${esc(crm.key)}">Open client</button>` : ""}</div></div>`;
   }
   function upPanel() {
     const body = mbUp === undefined || mbUp === null ? '<p class="small muted">Loading from Mindbody…</p>' : mbUpErr ? `<p class="small muted">${esc(mbUpErr)}</p>`
@@ -1082,6 +1128,17 @@
     if ((el = T("[data-upgo]")) && upAct && !upAct.busy) {
       const a = mbUp.find((x) => String(x.id) === String(upAct.id)); if (!a) return;
       const what = el.dataset.upgo;
+      if (what === "confirm") {
+        const pf = portalFor(a), mod = (document.querySelector("[data-upmod]") || {}).value || "", note = ((document.querySelector("[data-upnote]") || {}).value || "").trim();
+        if (pf && !mod) { upAct.err = "Choose the service for the portal."; render(); return; }
+        upAct.busy = true; upAct.err = ""; render();
+        try {
+          if (!isConfirmed(a)) { if (!DEMO) await mbCall({ action: "confirm", id: a.id }); a.status = "Confirmed"; }
+          if (pf) await addToServices(a, mod, note);
+          upAct = null; toast(pf ? "Confirmed and added to the client's services" : "Confirmed in Mindbody"); render();
+        } catch (x) { upAct.busy = false; upAct.err = x.message || "Something went wrong. Please try again."; render(); }
+        return;
+      }
       if (what === "paid") {
         const method = (document.querySelector("[data-uppaymethod]") || {}).value || "";
         try { if (!DEMO) await mbCall({ action: "paid", id: a.id, method }); mbPaid[String(a.id)] = { method }; upAct = null; toast("Marked as paid"); render(); }
