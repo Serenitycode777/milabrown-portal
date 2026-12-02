@@ -140,7 +140,7 @@
       welcomeEyebrow: "Welcome to your Serene Portal", hello: "Hello", welcomeText: "Everything from our work together lives here: your protocols, past sessions and retreats, plus mantras, guides and recordings for your practice.",
       activeProtocols: (n) => `active protocol${n === 1 ? "" : "s"}`, sessionsWith: (n) => `session${n === 1 ? "" : "s"} with Mila`, retreatsN: (n) => `retreat${n === 1 ? "" : "s"}`, libItems: "library items",
       currentProtocol: "Current protocol", openProtocol: "Open protocol", noActive: "No active protocol", noActiveText: "When Mila prepares your personal plan, it will appear here.",
-      lastSession: "Last session", allSessions: "All sessions", practice: "Practice", yourLibrary: "Your library", libraryText: "Mantras, guides and webinar recordings for every client.", openLibrary: "Open library",
+      lastSession: "Last session", nextSession: "Next session", upcomingPill: "Upcoming", changeSession: "Change or cancel", allSessions: "All sessions", practice: "Practice", yourLibrary: "Your library", libraryText: "Mantras, guides and webinar recordings for every client.", openLibrary: "Open library",
       done: (d, n) => `${d} of ${n} done`,
       modEyebrow: "What Mila offers", modText: "Every practice Mila offers. Ask about any of them at your next session or book directly.", modEmpty: "Modalities will appear here soon.", bookAsk: "Book or ask", favAdd: "Add to favorites", favRemove: "Remove from favorites", favEmpty: "Tap the heart on any item in the library to keep it here.", favFail: "Couldn’t save. Please try again.", bookEyebrow: "Consultations with Mila", bookText: "Sound healing, Ayurveda, Jyotish, VedaPulse and coaching, in person in North Raleigh or on Zoom. Book at least 72 hours ahead; free cancellation up to 24 hours before.", bookBtn: "Book a session", bookLoading: "Loading the calendar…",
       pickHint: "Tap the small circle on any practice you’d like, then send your request to Mila.", pickTitle: "Request", pickLabel: (x) => `Request ${x}`,
@@ -192,7 +192,7 @@
       welcomeEyebrow: "Добро пожаловать в ваш Serene Portal", hello: "Здравствуйте", welcomeText: "Здесь собрано всё о нашей совместной работе: ваши протоколы, прошедшие сессии и ретриты, а также мантры, гайды и записи для практики.",
       activeProtocols: () => "активные протоколы", sessionsWith: () => "сессии с Милой", retreatsN: () => "ретриты", libItems: "материалы в библиотеке",
       currentProtocol: "Текущий протокол", openProtocol: "Открыть протокол", noActive: "Нет активного протокола", noActiveText: "Когда Мила подготовит ваш личный план, он появится здесь.",
-      lastSession: "Последняя сессия", allSessions: "Все сессии", practice: "Практика", yourLibrary: "Ваша библиотека", libraryText: "Мантры, гайды и записи вебинаров для всех клиентов.", openLibrary: "Открыть библиотеку",
+      lastSession: "Последняя сессия", nextSession: "Ближайшая сессия", upcomingPill: "Предстоит", changeSession: "Перенести или отменить", allSessions: "Все сессии", practice: "Практика", yourLibrary: "Ваша библиотека", libraryText: "Мантры, гайды и записи вебинаров для всех клиентов.", openLibrary: "Открыть библиотеку",
       done: (d, n) => `выполнено ${d} из ${n}`,
       modEyebrow: "Что предлагает Мила", modText: "Все практики, с которыми работает Мила. Спросите о любой на следующей сессии или запишитесь.", modEmpty: "Практики скоро появятся здесь.", bookAsk: "Записаться или спросить", favAdd: "Добавить в избранное", favRemove: "Убрать из избранного", favEmpty: "Нажмите на сердечко у любого материала, чтобы сохранить его здесь.", favFail: "Не удалось сохранить. Попробуйте ещё раз.", bookEyebrow: "Консультации с Милой", bookText: "Звуковая терапия, аюрведа, Джйотиш, VedaPulse и коучинг — лично в North Raleigh или в Zoom. Запись не позже чем за 72 часа; бесплатная отмена до 24 часов до сессии.", bookBtn: "Записаться", bookLoading: "Загружаем календарь…",
       pickHint: "Нажмите на маленький кружок на понравившейся практике и отправьте запрос Миле.", pickTitle: "Запросить", pickLabel: (x) => `Запросить: ${x}`,
@@ -568,7 +568,8 @@
   function home() {
     const t = T(), name = (D.profile.full_name || "").split(" ")[0];
     const active = D.protocols.filter((p) => p.status === "active");
-    const last = D.services[0];
+    const last = D.services.find((s) => !s.service_date || s.service_date < today());
+    const next = D.services.filter((s) => s.service_date && s.service_date >= today()).sort((a, b) => a.service_date.localeCompare(b.service_date))[0];
     return `<section class="welcome">${flower("flower")}<p class="eyebrow" style="color:#cfc4d6">${t.welcomeEyebrow}</p>
       <h2>${t.hello}${name ? ", " + esc(name) : ""}</h2><p>${t.welcomeText}</p></section>
       <div class="stat-row">
@@ -580,6 +581,7 @@
       <div class="grid">
         ${active.length ? active.map((p) => `<article class="card"><span class="tag">${t.currentProtocol}</span><h3>${esc(p.title)}</h3>${p.phase ? `<p class="muted">${esc(p.phase)}</p>` : ""}<div data-bar="${p.id}">${progress(p)}</div><div class="actions"><button class="btn sm" type="button" data-go="protocols">${t.openProtocol}</button></div></article>`).join("")
           : `<article class="card"><span class="tag">${t.nav.protocols}</span><h3>${t.noActive}</h3><p class="muted">${t.noActiveText}</p></article>`}
+        ${next ? `<article class="card"><span class="tag">${t.nextSession} · ${fmtDate(next.service_date)}</span><h3>${esc(next.modality)}</h3>${next.notes ? `<p class="muted">${esc(next.notes)}</p>` : ""}<div class="actions"><button class="btn sm" type="button" data-go="book">${t.changeSession}</button><button class="btn ghost sm" type="button" data-go="services">${t.allSessions}</button></div></article>` : ""}
         ${last ? `<article class="card"><span class="tag">${t.lastSession} · ${fmtDate(last.service_date)}</span><h3>${esc(last.modality)}</h3>${last.notes ? `<p class="muted">${esc(last.notes)}</p>` : ""}<div class="actions"><button class="btn ghost sm" type="button" data-go="services">${t.allSessions}</button></div></article>` : ""}
         <article class="card"><span class="tag">${t.practice}</span><h3>${t.yourLibrary}</h3><p class="muted">${t.libraryText}</p><div class="actions"><button class="btn ghost sm" type="button" data-go="library">${t.openLibrary}</button></div></article>
         ${myArticles().length ? (() => { const a = myArticles()[0]; return `<article class="card"><span class="tag">${t.latestArticle} · ${fmtDate(a.published_on)}</span><h3>${esc(a.title)}</h3>${a.excerpt ? `<p class="muted">${esc(a.excerpt)}</p>` : ""}<div class="actions"><button class="btn ghost sm" type="button" data-go="blog/${esc(a.id)}">${t.readArticle}</button></div></article>`; })() : ""}
@@ -734,7 +736,8 @@
   function services() {
     const t = T(), h = head(t.svcEyebrow, t.nav.services, t.svcText);
     if (!D.services.length) return h + empty(t.svcEmpty);
-    return h + `<div class="timeline">${D.services.map((s) => `<article class="row"><p class="date">${fmtDate(s.service_date)}</p><div><h3>${esc(s.modality)}</h3>${s.notes ? `<p class="muted">${esc(s.notes)}</p>` : ""}</div><span></span></article>`).join("")}</div>`;
+    const soon = (s) => s.service_date && s.service_date >= today();
+    return h + `<div class="timeline">${D.services.map((s) => `<article class="row"><p class="date">${fmtDate(s.service_date)}</p><div><h3>${esc(s.modality)}${soon(s) ? ` <span class="pill active" style="vertical-align:middle">${t.upcomingPill}</span>` : ""}</h3>${s.notes ? `<p class="muted">${esc(s.notes)}</p>` : ""}${soon(s) ? `<div class="actions"><button class="btn ghost sm" type="button" data-go="book">${t.changeSession}</button></div>` : ""}</div><span></span></article>`).join("")}</div>`;
   }
 
   function protocols() {
