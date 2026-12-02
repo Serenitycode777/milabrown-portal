@@ -18,7 +18,7 @@
     en: {
       s1: "Choose a session", s2: "Choose a day and time", s3: "Your details", s3a: "Client details", min: "min", change: "Change",
       loading: "Finding open times…", none: "No open times in the next four weeks. Please write to me and we'll find a time.",
-      tz: "Times are North Raleigh (Eastern) time.", yours: "your time:", rule: "Book at least 72 hours ahead. Free cancellation up to 24 hours before.",
+      tz: (z) => `Times are shown in your time zone${z ? " (" + z + ")" : ""}.`, yours: "North Raleigh time:", rule: "Book at least 72 hours ahead. Free cancellation up to 24 hours before.",
       ruleAdmin: "Admin: you can book from 1 hour ahead. The client gets Mindbody's confirmation email.",
       first: "First name", last: "Last name", email: "Email", phone: "Phone (optional)", note: "Anything I should know? (optional)",
       book: "Book this session", booking: "Booking…", who: "Client", whoPick: "Choose a client…", whoNew: "New person (type below)",
@@ -30,7 +30,7 @@
     ru: {
       s1: "Выберите сессию", s2: "Выберите день и время", s3: "Ваши данные", s3a: "Данные клиента", min: "мин", change: "Изменить",
       loading: "Ищем свободное время…", none: "В ближайшие четыре недели нет свободного времени. Напишите мне, и мы подберём время.",
-      tz: "Время указано по North Raleigh (восточное время США).", yours: "по вашему времени:", rule: "Запись не позже чем за 72 часа. Бесплатная отмена до 24 часов до сессии.",
+      tz: (z) => `Время указано в вашем часовом поясе${z ? " (" + z + ")" : ""}.`, yours: "время в North Raleigh:", rule: "Запись не позже чем за 72 часа. Бесплатная отмена до 24 часов до сессии.",
       ruleAdmin: "Админ: можно записать за 1 час. Клиент получит подтверждение от Mindbody.",
       first: "Имя", last: "Фамилия", email: "Email", phone: "Телефон (необязательно)", note: "Что мне важно знать? (необязательно)",
       book: "Записаться", booking: "Записываем…", who: "Клиент", whoPick: "Выберите клиента…", whoNew: "Новый человек (введите ниже)",
@@ -43,8 +43,14 @@
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // times arrive as North Raleigh local strings ("2026-11-24T09:00:00"): format them as they are
   const asDate = (s) => new Date(s.slice(0, 19) + "Z");
-  const fmt = (s, lang, o) => asDate(s).toLocaleString(lang === "ru" ? "ru-RU" : "en-US", Object.assign({ timeZone: "UTC" }, o));
-  const dayLabel = (s, lang) => fmt(s, lang, { weekday: "short", month: "short", day: "numeric" });
+  // Times are shown in the viewer's own time zone; North Raleigh time is added underneath when it differs
+  const LOC = (lang) => (lang === "ru" ? "ru-RU" : "en-US");
+  const fmtNY = (s, lang, o) => asDate(s).toLocaleString(LOC(lang), Object.assign({ timeZone: "UTC" }, o)); // North Raleigh wall time
+  const fmt = (s, lang, o) => nyToDate(s).toLocaleString(LOC(lang), o); // the viewer's own time
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const dayKey = (s) => { const d = nyToDate(s); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }; // the viewer's calendar day
+  const dayKeyLabel = (k, lang) => new Date(k + "T12:00:00").toLocaleDateString(LOC(lang), { weekday: "short", month: "short", day: "numeric" });
+  const zoneName = (lang) => { try { return new Intl.DateTimeFormat(LOC(lang), { timeZoneName: "long" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName").value; } catch (e) { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } };
   const timeLabel = (s, lang) => fmt(s, lang, { hour: "numeric", minute: "2-digit" });
   const whenLabel = (s, lang) => `${fmt(s, lang, { weekday: "long", month: "long", day: "numeric" })}, ${timeLabel(s, lang)}`;
   const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
@@ -56,7 +62,7 @@
     return new Date(guess + (guess - asNY));
   }
   const otherZone = (s) => { const d = nyToDate(s), nyOffset = Math.round((Date.parse(s.slice(0, 19) + "Z") - d.getTime()) / 60000); return -d.getTimezoneOffset() !== nyOffset ? d : null; };
-  const yourTime = (s, lang) => { const d = otherZone(s); return d ? d.toLocaleString(lang === "ru" ? "ru-RU" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""; };
+  const yourTime = (s, lang) => (otherZone(s) ? fmtNY(s, lang, { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""); // North Raleigh time, only when the viewer is elsewhere
 
   function css() {
     if (document.getElementById("mbk-css")) return;
@@ -167,7 +173,7 @@
         st.error = e.message || t.err;
       }
       st.loading = false;
-      const days = [...new Set((st.slots || []).map((s) => s.start.slice(0, 10)))];
+      const days = [...new Set((st.slots || []).map((s) => dayKey(s.start)))];
       st.day = days[0] || null; draw();
     }
     function fallback() {
@@ -196,11 +202,11 @@
         else if (st.error) h += `<p class="err">${esc(st.error)}</p><button class="linkb" type="button" data-k="retry">↻</button>`;
         else if (!st.slots.length) h += `<p class="muted">${esc(t.none)}</p>`;
         else {
-          const days = [...new Set(st.slots.map((s) => s.start.slice(0, 10)))];
+          const days = [...new Set(st.slots.map((s) => dayKey(s.start)))];
           if (st.notice) h += `<p class="err" role="alert">${esc(st.notice)}</p>`;
-          h += `<div class="days" role="group">${days.map((d) => { const n = st.slots.filter((s) => s.start.startsWith(d)).length; return `<button class="chipb" type="button" data-day="${d}" aria-pressed="${d === st.day}">${esc(dayLabel(d + "T12:00:00", L))}<small>${n} ${L === "ru" ? "окон" : n === 1 ? "time" : "times"}</small></button>`; }).join("")}</div>`;
-          h += `<div class="times" role="group">${st.slots.filter((s) => s.start.startsWith(st.day)).map((s) => `<button class="chipb" type="button" data-slot="${s.start}" aria-pressed="${!!st.slot && st.slot.start === s.start}">${esc(timeLabel(s.start, L))}</button>`).join("")}</div>`;
-          h += `<p class="muted">${esc(t.tz)} ${esc(o.admin ? t.ruleAdmin : t.rule)}</p>`;
+          h += `<div class="days" role="group">${days.map((d) => { const n = st.slots.filter((s) => dayKey(s.start) === d).length; return `<button class="chipb" type="button" data-day="${d}" aria-pressed="${d === st.day}">${esc(dayKeyLabel(d, L))}<small>${n} ${L === "ru" ? (n % 10 === 1 && n % 100 !== 11 ? "окно" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "окна" : "окон") : n === 1 ? "time" : "times"}</small></button>`; }).join("")}</div>`;
+          h += `<div class="times" role="group">${st.slots.filter((s) => dayKey(s.start) === st.day).map((s) => `<button class="chipb" type="button" data-slot="${s.start}" aria-pressed="${!!st.slot && st.slot.start === s.start}">${esc(timeLabel(s.start, L))}</button>`).join("")}</div>`;
+          h += `<p class="muted">${esc(t.tz(zoneName(L)))} ${esc(o.admin ? t.ruleAdmin : t.rule)}</p>`;
         }
       }
       h += `</div>`;
@@ -277,13 +283,13 @@
   // Serene Portal: the client's upcoming sessions (from Mindbody), with change time / cancel up to 24 hours before
   const MT = {
     en: { h: "Your upcoming sessions", load: "Loading your sessions…", none: "No upcoming sessions yet. You can book one below.", err: "Couldn't load your sessions right now. Please refresh the page a little later.",
-      tz: "Times are North Raleigh (Eastern) time.", yours: "your time:", note: "You can change the time or cancel up to 24 hours before a session. Closer to the time, please write to Mila.", min: "min", other: "Session",
+      tz: (z) => `Times are shown in your time zone${z ? " (" + z + ")" : ""}.`, yours: "North Raleigh time:", note: "You can change the time or cancel up to 24 hours before a session. Closer to the time, please write to Mila.", min: "min", other: "Session",
       move: "Change time", cancel: "Cancel", late: "Less than 24 hours left: to change, please write to Mila.",
       cQ: "Cancel this session?", cYes: "Yes, cancel", keep: "Keep it", cBusy: "Cancelling…", cDone: (s, w) => `${s} on ${w} is cancelled. Mindbody will send you a confirmation by email.`,
       mH: "Choose a new day and time", mLoad: "Finding open times…", mNone: "No other open times in the next four weeks. Please write to Mila and she'll find a time.",
       mGo: (w) => `Move to ${w}`, mBusy: "Moving…", close: "Close", mDone: (s, w) => `${s} is moved to ${w}. Mindbody will send you a confirmation by email.`, ok: "OK" },
     ru: { h: "Ваши ближайшие сессии", load: "Загружаем ваши сессии…", none: "Пока нет запланированных сессий. Записаться можно ниже.", err: "Сейчас не получилось загрузить сессии. Обновите страницу чуть позже.",
-      tz: "Время указано по North Raleigh (восточное время США).", yours: "по вашему времени:", note: "Перенести или отменить сессию можно не позднее чем за 24 часа. Если времени осталось меньше, напишите Миле.", min: "мин", other: "Сессия",
+      tz: (z) => `Время указано в вашем часовом поясе${z ? " (" + z + ")" : ""}.`, yours: "время в North Raleigh:", note: "Перенести или отменить сессию можно не позднее чем за 24 часа. Если времени осталось меньше, напишите Миле.", min: "мин", other: "Сессия",
       move: "Перенести", cancel: "Отменить", late: "До сессии меньше 24 часов: чтобы что-то изменить, напишите Миле.",
       cQ: "Отменить эту сессию?", cYes: "Да, отменить", keep: "Оставить", cBusy: "Отменяем…", cDone: (s, w) => `${s}, ${w} — отменено. Mindbody пришлёт подтверждение на почту.`,
       mH: "Выберите новый день и время", mLoad: "Ищем свободное время…", mNone: "В ближайшие четыре недели нет другого свободного времени. Напишите Миле, и она подберёт время.",
@@ -314,10 +320,10 @@
     function picker() {
       if (!st.slots) return `<p class="muted"><span class="spin"></span>${esc(t.mLoad)}</p>`;
       if (!st.slots.length) return `<p class="muted">${esc(t.mNone)}</p>`;
-      const days = [...new Set(st.slots.map((s) => s.start.slice(0, 10)))];
+      const days = [...new Set(st.slots.map((s) => dayKey(s.start)))];
       let h = st.notice ? `<p class="err" role="alert">${esc(st.notice)}</p>` : "";
-      h += `<div class="days" role="group">${days.map((d) => `<button class="chipb" type="button" data-day="${d}" aria-pressed="${d === st.day}">${esc(dayLabel(d + "T12:00:00", L))}</button>`).join("")}</div>`;
-      h += `<div class="times" role="group">${st.slots.filter((s) => s.start.startsWith(st.day)).map((s) => `<button class="chipb" type="button" data-slot="${s.start}" aria-pressed="${!!st.slot && st.slot === s.start}">${esc(timeLabel(s.start, L))}</button>`).join("")}</div>`;
+      h += `<div class="days" role="group">${days.map((d) => `<button class="chipb" type="button" data-day="${d}" aria-pressed="${d === st.day}">${esc(dayKeyLabel(d, L))}</button>`).join("")}</div>`;
+      h += `<div class="times" role="group">${st.slots.filter((s) => dayKey(s.start) === st.day).map((s) => `<button class="chipb" type="button" data-slot="${s.start}" aria-pressed="${!!st.slot && st.slot === s.start}">${esc(timeLabel(s.start, L))}</button>`).join("")}</div>`;
       return h;
     }
 
@@ -342,7 +348,7 @@
       if (!st.list && !st.error) h += `<p class="muted"><span class="spin"></span>${esc(t.load)}</p>`;
       else if (!st.list) h += `<p class="muted">${esc(st.error)}</p>`;
       else if (!st.list.length) h += `<p class="muted">${esc(t.none)}</p>`;
-      else h += `<ul class="mine-list">${st.list.map(row).join("")}</ul><p class="muted small">${esc(t.tz)} ${esc(t.note)}</p>`;
+      else h += `<ul class="mine-list">${st.list.map(row).join("")}</ul><p class="muted small">${esc(t.tz(zoneName(L)))} ${esc(t.note)}</p>`;
       el.innerHTML = h;
     }
     const close = () => { st.open = null; st.mode = ""; st.slots = null; st.slot = null; st.day = null; st.error = ""; st.notice = ""; st.busy = false; };
@@ -352,7 +358,7 @@
       try {
         if (o.demo) { await new Promise((r) => setTimeout(r, 300)); const a = st.list.find((x) => String(x.id) === String(id)); st.slots = demoSlots(Number(a.service)).filter((s) => s.start !== a.start); }
         else st.slots = (await call({ action: "movetimes", id }, o.getToken)).slots || [];
-        st.day = st.slots.length ? st.slots[0].start.slice(0, 10) : null;
+        st.day = st.slots.length ? dayKey(st.slots[0].start) : null;
       } catch (x) { st.slots = []; st.error = x.message || t.err; }
       if (String(st.open) === String(id)) draw();
     }
