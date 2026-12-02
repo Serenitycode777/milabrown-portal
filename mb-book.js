@@ -99,6 +99,20 @@
 .mbk .ok p{margin:0}
 .mbk .test{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:#8a5a00;background:#fff4d6;border-radius:10px;padding:8px 12px;margin:0}
 .mbk .spin{width:18px;height:18px;border-radius:50%;border:2px solid rgba(91,75,136,.2);border-top-color:var(--k-ind);animation:mbkspin 1s linear infinite;display:inline-block;vertical-align:-4px;margin-right:8px}
+.mbk-mine{display:grid;gap:12px}
+.mbk .mine-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.mbk .mine-list li{display:grid;gap:2px;background:#fff;border:1px solid var(--k-stone);border-left:4px solid var(--k-aqua);border-radius:14px;padding:12px 16px}
+.mbk .mine-list .when{font:500 .74rem var(--body,system-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--k-lag)}
+.mbk .mine-list b{font-weight:500;color:var(--k-ink)}
+.mbk .small{font-size:.85rem}
+.mbk .mine-list li.open{border-left-color:var(--k-ind)}
+.mbk .mine-list .acts{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:6px}
+.mbk .mine-list .linkb.soft{color:var(--k-soft)}
+.mbk .mine-list .ask{display:grid;gap:12px;margin-top:10px;padding-top:12px;border-top:1px solid var(--k-stone)}
+.mbk .mine-list .ask p{margin:0}
+.mbk .mine-list .lbl{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--k-soft)}
+.mbk .go.danger{background:#9b3b3b}
+.mbk-mine .ok{padding:14px 18px;gap:8px}
 @keyframes mbkspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.mbk .spin{animation:none}}
 @media (max-width:560px){.mbk .grid2{grid-template-columns:1fr}.mbk .svcs{grid-template-columns:1fr}}`;
@@ -260,5 +274,130 @@
     return { setService(id) { st.svc = id; load(); } };
   }
 
-  window.MBBook = { mount, SERVICES };
+  // Serene Portal: the client's upcoming sessions (from Mindbody), with change time / cancel up to 24 hours before
+  const MT = {
+    en: { h: "Your upcoming sessions", load: "Loading your sessions…", none: "No upcoming sessions yet. You can book one below.", err: "Couldn't load your sessions right now. Please refresh the page a little later.",
+      tz: "Times are North Raleigh (Eastern) time.", yours: "your time:", note: "You can change the time or cancel up to 24 hours before a session. Closer to the time, please write to Mila.", min: "min", other: "Session",
+      move: "Change time", cancel: "Cancel", late: "Less than 24 hours left: to change, please write to Mila.",
+      cQ: "Cancel this session?", cYes: "Yes, cancel", keep: "Keep it", cBusy: "Cancelling…", cDone: (s, w) => `${s} on ${w} is cancelled. Mindbody will send you a confirmation by email.`,
+      mH: "Choose a new day and time", mLoad: "Finding open times…", mNone: "No other open times in the next four weeks. Please write to Mila and she'll find a time.",
+      mGo: (w) => `Move to ${w}`, mBusy: "Moving…", close: "Close", mDone: (s, w) => `${s} is moved to ${w}. Mindbody will send you a confirmation by email.`, ok: "OK" },
+    ru: { h: "Ваши ближайшие сессии", load: "Загружаем ваши сессии…", none: "Пока нет запланированных сессий. Записаться можно ниже.", err: "Сейчас не получилось загрузить сессии. Обновите страницу чуть позже.",
+      tz: "Время указано по North Raleigh (восточное время США).", yours: "по вашему времени:", note: "Перенести или отменить сессию можно не позднее чем за 24 часа. Если времени осталось меньше, напишите Миле.", min: "мин", other: "Сессия",
+      move: "Перенести", cancel: "Отменить", late: "До сессии меньше 24 часов: чтобы что-то изменить, напишите Миле.",
+      cQ: "Отменить эту сессию?", cYes: "Да, отменить", keep: "Оставить", cBusy: "Отменяем…", cDone: (s, w) => `${s}, ${w} — отменено. Mindbody пришлёт подтверждение на почту.`,
+      mH: "Выберите новый день и время", mLoad: "Ищем свободное время…", mNone: "В ближайшие четыре недели нет другого свободного времени. Напишите Миле, и она подберёт время.",
+      mGo: (w) => `Перенести на ${w}`, mBusy: "Переносим…", close: "Закрыть", mDone: (s, w) => `${s} — перенесено на ${w}. Mindbody пришлёт подтверждение на почту.`, ok: "Хорошо" },
+  };
+  function mine(el, o) {
+    o = o || {}; css(); el.classList.add("mbk", "mbk-mine");
+    const L = o.lang === "ru" ? "ru" : "en", t = MT[L];
+    const st = { list: null, error: "", open: null, mode: "", slots: null, day: null, slot: null, busy: false, msg: "", notice: "" };
+    const svcOf = (a) => SERVICES.find((x) => x.id === Number(a.service));
+    const nameOf = (a) => { const s = svcOf(a); return s ? (L === "ru" ? s.ru : s.name) : (a.name || t.other); };
+    const demoMs = (s) => asDate(s).getTime() - asDate(new Date().toLocaleString("sv-SE", { timeZone: "America/New_York" }).replace(" ", "T")).getTime();
+
+    async function load() {
+      try {
+        if (o.demo) {
+          if (!st.list) {
+            const d = (n, h) => new Date(new Date(today() + "T00:00:00Z").getTime() + n * 864e5 + h * 3600e3).toISOString().slice(0, 19);
+            st.list = [{ id: "d1", service: 11, start: d(6, 10), end: d(6, 11) }, { id: "d2", service: 8, start: d(13, 15.5), end: d(13, 15 + 50 / 60) }];
+          }
+          st.list.forEach((a) => (a.canChange = demoMs(a.start) >= 24 * 3600e3));
+        } else st.list = (await call({ action: "mine" }, o.getToken)).upcoming || [];
+        st.error = "";
+      } catch (x) { st.error = t.err; }
+      draw();
+    }
+
+    function picker() {
+      if (!st.slots) return `<p class="muted"><span class="spin"></span>${esc(t.mLoad)}</p>`;
+      if (!st.slots.length) return `<p class="muted">${esc(t.mNone)}</p>`;
+      const days = [...new Set(st.slots.map((s) => s.start.slice(0, 10)))];
+      let h = st.notice ? `<p class="err" role="alert">${esc(st.notice)}</p>` : "";
+      h += `<div class="days" role="group">${days.map((d) => `<button class="chipb" type="button" data-day="${d}" aria-pressed="${d === st.day}">${esc(dayLabel(d + "T12:00:00", L))}</button>`).join("")}</div>`;
+      h += `<div class="times" role="group">${st.slots.filter((s) => s.start.startsWith(st.day)).map((s) => `<button class="chipb" type="button" data-slot="${s.start}" aria-pressed="${!!st.slot && st.slot === s.start}">${esc(timeLabel(s.start, L))}</button>`).join("")}</div>`;
+      return h;
+    }
+
+    function row(a) {
+      const s = svcOf(a), len = a.end ? Math.round((asDate(a.end) - asDate(a.start)) / 60000) : s ? s.min : 0, yt = yourTime(a.start, L);
+      const isOpen = String(st.open) === String(a.id);
+      let h = `<li${isOpen ? ' class="open"' : ""}><span class="when">${esc(whenLabel(a.start, L))}</span><span><b>${esc(nameOf(a))}</b>${len ? ` <span class="muted">· ${len} ${esc(t.min)}</span>` : ""}</span>${yt ? `<span class="muted small">${esc(t.yours)} ${esc(yt)}</span>` : ""}`;
+      if (!isOpen) {
+        h += a.canChange ? `<span class="acts"><button class="linkb" type="button" data-move="${esc(a.id)}">${esc(t.move)}</button><button class="linkb soft" type="button" data-cancel="${esc(a.id)}">${esc(t.cancel)}</button></span>`
+          : `<span class="muted small">${esc(t.late)}</span>`;
+      } else if (st.mode === "cancel") {
+        h += `<div class="ask"><p>${esc(t.cQ)}</p>${st.error ? `<p class="err">${esc(st.error)}</p>` : ""}<span class="acts"><button class="go danger" type="button" data-k="docancel" ${st.busy ? "disabled" : ""}>${esc(st.busy ? t.cBusy : t.cYes)}</button><button class="linkb" type="button" data-k="close">${esc(t.keep)}</button></span></div>`;
+      } else {
+        h += `<div class="ask"><p class="lbl">${esc(t.mH)}</p>${picker()}${st.error ? `<p class="err">${esc(st.error)}</p>` : ""}<span class="acts">${st.slot ? `<button class="go" type="button" data-k="domove" ${st.busy ? "disabled" : ""}>${esc(st.busy ? t.mBusy : t.mGo(whenLabel(st.slot, L)))}</button>` : ""}<button class="linkb" type="button" data-k="close">${esc(t.close)}</button></span></div>`;
+      }
+      return h + `</li>`;
+    }
+
+    function draw() {
+      let h = `<h4>${esc(t.h)}</h4>`;
+      if (st.msg) h += `<div class="ok" role="status"><p>${esc(st.msg)}</p><button class="linkb" type="button" data-k="okmsg">${esc(t.ok)}</button></div>`;
+      if (!st.list && !st.error) h += `<p class="muted"><span class="spin"></span>${esc(t.load)}</p>`;
+      else if (!st.list) h += `<p class="muted">${esc(st.error)}</p>`;
+      else if (!st.list.length) h += `<p class="muted">${esc(t.none)}</p>`;
+      else h += `<ul class="mine-list">${st.list.map(row).join("")}</ul><p class="muted small">${esc(t.tz)} ${esc(t.note)}</p>`;
+      el.innerHTML = h;
+    }
+    const close = () => { st.open = null; st.mode = ""; st.slots = null; st.slot = null; st.day = null; st.error = ""; st.notice = ""; st.busy = false; };
+
+    async function openMove(id) {
+      close(); st.open = id; st.mode = "move"; st.msg = ""; draw();
+      try {
+        if (o.demo) { await new Promise((r) => setTimeout(r, 300)); const a = st.list.find((x) => String(x.id) === String(id)); st.slots = demoSlots(Number(a.service)).filter((s) => s.start !== a.start); }
+        else st.slots = (await call({ action: "movetimes", id }, o.getToken)).slots || [];
+        st.day = st.slots.length ? st.slots[0].start.slice(0, 10) : null;
+      } catch (x) { st.slots = []; st.error = x.message || t.err; }
+      if (String(st.open) === String(id)) draw();
+    }
+
+    el.addEventListener("click", async (e) => {
+      const b = e.target.closest("button"); if (!b || !el.contains(b) || st.busy) return;
+      if (b.dataset.move) return openMove(b.dataset.move);
+      if (b.dataset.cancel) { close(); st.open = b.dataset.cancel; st.mode = "cancel"; st.msg = ""; draw(); return; }
+      if (b.dataset.day) { st.day = b.dataset.day; st.slot = null; draw(); return; }
+      if (b.dataset.slot) { st.slot = b.dataset.slot; st.notice = ""; st.error = ""; draw(); return; }
+      const k = b.dataset.k;
+      if (k === "close") { close(); draw(); return; }
+      if (k === "okmsg") { st.msg = ""; draw(); return; }
+      const a = st.list.find((x) => String(x.id) === String(st.open)); if (!a) return;
+      if (k === "docancel") {
+        st.busy = true; st.error = ""; draw();
+        try {
+          if (o.demo) await new Promise((r) => setTimeout(r, 500)); else await call({ action: "cancel", id: a.id }, o.getToken);
+          st.msg = t.cDone(nameOf(a), whenLabel(a.start, L)); st.list = st.list.filter((x) => x !== a); close();
+          if (!o.demo) load(); else draw();
+          if (o.onChange) try { o.onChange(); } catch (x) {}
+        } catch (x) { st.busy = false; st.error = x.message || t.err; draw(); }
+        return;
+      }
+      if (k === "domove" && st.slot) {
+        st.busy = true; st.error = ""; draw();
+        try {
+          let start = st.slot, len = asDate(a.end || a.start) - asDate(a.start);
+          if (o.demo) await new Promise((r) => setTimeout(r, 500));
+          else { const r = await call({ action: "move", id: a.id, start }, o.getToken); start = (r.appointment && r.appointment.start) || start; }
+          a.start = start; a.end = new Date(asDate(start).getTime() + len).toISOString().slice(0, 19);
+          st.msg = t.mDone(nameOf(a), whenLabel(start, L)); close();
+          st.list.sort((x, y) => x.start.localeCompare(y.start));
+          if (!o.demo) load(); else draw();
+          if (o.onChange) try { o.onChange(); } catch (x) {}
+        } catch (x) {
+          st.busy = false;
+          if (x.code === 409 && /taken/i.test(x.message || "")) { const id = st.open; await openMove(id); st.notice = x.message; draw(); return; }
+          st.error = x.message || t.err; draw();
+        }
+      }
+    });
+    draw(); load();
+    return { reload: load };
+  }
+
+  window.MBBook = { mount, mine, SERVICES };
 })();
