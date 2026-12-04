@@ -19,3 +19,9 @@ entrypoint = "./functions/mindbody/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/mail-inbox/index.ts"
+
+# Public compatibility calculator: emails the visitor a link to their report (MB-COMP). Open to everyone by design.
+[functions.compat-email]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/compat-email/index.ts"
