@@ -13,6 +13,8 @@
     { id: 15, name: "VedaPulse Diagnostics · Full", ru: "Диагностика VedaPulse · полная", min: 90, price: "$150" },
     { id: 14, name: "Coaching & Mentorship", ru: "Коучинг и менторство", min: 60, price: "$150" },
     { id: 16, name: "Sound Healing Bath · Private Session", ru: "Звуковая ванна · индивидуально", min: 60, price: "$99" },
+    // pay: Stripe link, paid first (Mindbody takes no payment); after paying, Stripe returns to https://milabrown.pro/?paid=1#book and the booking is made
+    { id: 17, name: "Vedic Astrology Add-on Reading", ru: "Джйотиш · дополнительная консультация", min: 45, price: "$70", note: "compatibility, health, career etc.", noteRu: "совместимость, здоровье, карьера и др.", pay: "https://buy.stripe.com/bJe6oHgxU9QqeotblR5Ne0h", payAmt: "$70" },
   ];
   const T = {
     en: {
@@ -24,6 +26,9 @@
       book: "Book this session", booking: "Booking…", who: "Client", whoPick: "Choose a client…", whoNew: "New person (type below)",
       doneH: "You're booked", done: (s, w) => `${s} on ${w}. A confirmation from Mindbody is on its way to your email, with a reminder before the session.`,
       doneAdmin: (s, w) => `${s} on ${w} is booked. The client gets the Mindbody confirmation by email.`,
+      payGo: (a) => `Pay ${a} and book`, payNote: "You pay securely on Stripe first. Your time is booked automatically right after payment.",
+      paidBook: "Payment received ✓ Booking your time…", paidChoose: "Thank you, payment received ✓ Please choose your time below. No further payment is needed.",
+      paidTaken: "Payment received ✓ but that time was just taken. Please choose another time below. No further payment is needed.", paidErr: "Payment received ✓ but we could not book the time automatically. Please choose your time below. No further payment is needed.",
       again: "Book another session", err: "Something went wrong. Please try again.", fill: "Please fill in your name and email.",
       fallback: "Online booking is opening soon. Meanwhile, please book here:", more: "More dates", sandbox: "TEST MODE · Mindbody Sandbox. Bookings here are not real.",
     },
@@ -36,6 +41,9 @@
       book: "Записаться", booking: "Записываем…", who: "Клиент", whoPick: "Выберите клиента…", whoNew: "Новый человек (введите ниже)",
       doneH: "Вы записаны", done: (s, w) => `${s}, ${w}. Подтверждение от Mindbody придёт на вашу почту, а перед сессией — напоминание.`,
       doneAdmin: (s, w) => `${s}, ${w} — записано. Клиент получит подтверждение от Mindbody.`,
+      payGo: (a) => `Оплатить ${a} и записаться`, payNote: "Сначала вы оплачиваете на Stripe. Сразу после оплаты время бронируется автоматически.",
+      paidBook: "Оплата получена ✓ Бронируем время…", paidChoose: "Спасибо, оплата получена ✓ Выберите время ниже. Доплачивать не нужно.",
+      paidTaken: "Оплата получена ✓ но это время только что заняли. Выберите другое время ниже. Доплачивать не нужно.", paidErr: "Оплата получена ✓ но автоматически забронировать не удалось. Выберите время ниже. Доплачивать не нужно.",
       again: "Записаться ещё", err: "Что-то пошло не так. Попробуйте ещё раз.", fill: "Пожалуйста, укажите имя и email.",
       fallback: "Онлайн-запись скоро откроется. Пока что запишитесь здесь:", more: "Ещё даты", sandbox: "ТЕСТ · Mindbody Sandbox. Эти записи ненастоящие.",
     },
@@ -153,10 +161,37 @@
     if (!o.service && !o.admin) { const q = Number(new URLSearchParams(location.search).get("service")); if (SERVICES.some((x) => x.id === q)) o.service = q; }
     css();
     const t = T[o.lang === "ru" ? "ru" : "en"], L = o.lang === "ru" ? "ru" : "en";
-    const st = { svc: o.service || null, slots: null, day: null, slot: null, loading: false, error: "", sandbox: false, busy: false, done: null, who: "", notice: "", f: Object.assign({ first: "", last: "", email: "", phone: "", note: "" }, o.prefill) };
+    const st = { svc: o.service || null, slots: null, day: null, slot: null, loading: false, error: "", sandbox: false, busy: false, done: null, who: "", notice: "", info: "", prepaid: false, f: Object.assign({ first: "", last: "", email: "", phone: "", note: "" }, o.prefill) };
     const name = (s) => (L === "ru" && s.ru) || s.name;
     const meta = (s) => `${s.min} ${t.min} · ${(L === "ru" && s.priceRu) || s.price}${s.note ? " · " + ((L === "ru" && s.noteRu) || s.note) : ""}`;
     el.classList.add("mbk");
+    const PK = "mbk_pending", svcOf1 = (id) => SERVICES.find((x) => x.id === id);
+    const needPay = (id) => { const s = svcOf1(id); return !!(s && s.pay) && !o.admin && !o.demo && !st.prepaid; };
+    const qs = new URLSearchParams(location.search), paidBack = !o.admin && !o.demo && qs.get("paid") === "1";
+    let pend = null;
+    if (paidBack) {
+      try { pend = JSON.parse(localStorage.getItem(PK) || "null"); } catch (x) {}
+      if (pend && Date.now() - pend.t > 3 * 3600 * 1000) pend = null;
+      try { qs.delete("paid"); history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs : "") + location.hash); } catch (x) {}
+    }
+    function finish(r, start) {
+      st.done = { start: (r.appointment && r.appointment.start) || start }; st.sandbox = !!r.sandbox || st.sandbox; st.prepaid = false; st.info = "";
+      try { localStorage.removeItem(PK); } catch (x) {}
+      if (o.onBooked) try { o.onBooked({ service: st.svc, start: st.done.start, email: st.f.email, name: `${st.f.first} ${st.f.last}` }); } catch (x) {}
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    // back from Stripe: book the time chosen before paying, or let the client choose it now (already paid)
+    async function resume() {
+      st.prepaid = true;
+      if (pend && svcOf1(pend.svc)) {
+        st.svc = pend.svc; st.f = Object.assign(st.f, pend.f);
+        el.innerHTML = `<p class="muted"><span class="spin"></span>${esc(t.paidBook)}</p>`;
+        try { const r = await call({ action: "book", service: st.svc, start: pend.start, ...st.f, website: "" }, o.getToken); finish(r, pend.start); draw(); return; }
+        catch (x) { st.info = x.code === 409 ? t.paidTaken : t.paidErr; await load(); return; }
+      }
+      st.info = t.paidChoose; if (!st.svc) st.svc = (SERVICES.find((x) => x.pay) || {}).id || null;
+      if (st.svc) load(); else draw();
+    }
 
     async function load() {
       st.loading = true; st.error = ""; st.slots = null; st.day = null; st.slot = null; draw();
@@ -189,7 +224,7 @@
           ${st.sandbox ? `<p class="test">${esc(t.sandbox)}</p>` : ""}<button class="linkb" type="button" data-k="again">${esc(t.again)}</button></div>`;
         return;
       }
-      let h = st.sandbox ? `<p class="test">${esc(t.sandbox)}</p>` : "";
+      let h = (st.info ? `<div class="ok" role="status"><p>${esc(st.info)}</p></div>` : "") + (st.sandbox ? `<p class="test">${esc(t.sandbox)}</p>` : "");
       // 1 · session
       h += `<div class="step"><h4><span class="n">1</span>${esc(t.s1)}</h4>`;
       h += svc ? `<div class="picked"><span><b style="font:400 1.2rem var(--display,Georgia,serif);color:var(--k-ind)">${esc(name(svc))}</b> <span class="muted" style="display:inline">· ${esc(meta(svc))}</span></span><button class="linkb" type="button" data-k="resvc">${esc(t.change)}</button></div>`
@@ -219,7 +254,7 @@
         h += inp("first", "text", 1, "given-name") + inp("last", "text", 1, "family-name") + inp("email", "email", 1, "email") + inp("phone", "tel", 0, "tel");
         h += `<label class="wide">${esc(t.note)}<textarea name="note" maxlength="1000">${esc(st.f.note)}</textarea></label>`;
         h += `<div class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>`;
-        h += `${st.error ? `<p class="err wide" role="alert">${esc(st.error)}</p>` : ""}<button class="go" type="submit" ${st.busy ? "disabled" : ""}>${esc(st.busy ? t.booking : t.book)}</button></form>`;
+        h += `${st.error ? `<p class="err wide" role="alert">${esc(st.error)}</p>` : ""}<button class="go" type="submit" ${st.busy ? "disabled" : ""}>${esc(st.busy ? t.booking : needPay(st.svc) ? t.payGo(svc.payAmt || svc.price) : t.book)}</button>${needPay(st.svc) ? `<p class="muted wide" style="font-size:.88rem;margin:0">${esc(t.payNote)}</p>` : ""}</form>`;
       }
       h += `</div>`;
       el.innerHTML = h;
@@ -230,7 +265,7 @@
       if (b.dataset.svc) { st.svc = Number(b.dataset.svc); load(); return; }
       if (b.dataset.k === "resvc") { st.svc = null; st.slots = null; st.slot = null; st.error = ""; draw(); return; }
       if (b.dataset.k === "retry") { load(); return; }
-      if (b.dataset.k === "again") { st.done = null; st.svc = o.service || null; st.slot = null; st.slots = null; draw(); return; }
+      if (b.dataset.k === "again") { st.done = null; st.prepaid = false; st.info = ""; st.svc = o.service || null; st.slot = null; st.slots = null; draw(); return; }
       if (b.dataset.day) { st.day = b.dataset.day; st.slot = null; draw(); return; }
       if (b.dataset.slot) { st.notice = ""; st.slot = st.slots.find((s) => s.start === b.dataset.slot); st.error = ""; draw(); const f = el.querySelector('input[name="first"]'); if (f && !f.value) f.focus(); else { const g = el.querySelector(".go"); if (g) g.scrollIntoView({ behavior: "smooth", block: "center" }); } }
     });
@@ -247,14 +282,16 @@
       const f = e.target, hp = f.querySelector('input[name="website"]').value;
       ["first", "last", "email", "phone", "note"].forEach((k) => { const x = f.querySelector(`[name="${k}"]`); if (x) st.f[k] = x.value.trim(); });
       if (!st.f.first || !st.f.last || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(st.f.email)) { st.error = t.fill; draw(); return; }
+      if (needPay(st.svc)) {
+        try { localStorage.setItem(PK, JSON.stringify({ svc: st.svc, start: st.slot.start, f: st.f, t: Date.now() })); } catch (x) {}
+        location.href = svcOf1(st.svc).pay + "?prefilled_email=" + encodeURIComponent(st.f.email) + "&client_reference_id=mbk_" + Date.now(); return;
+      }
       st.busy = true; st.error = ""; draw();
       try {
         let r;
         if (o.demo) { await new Promise((x) => setTimeout(x, 600)); r = { ok: true, appointment: { start: st.slot.start } }; }
         else r = await call({ action: "book", service: st.svc, start: st.slot.start, ...st.f, website: hp }, o.getToken);
-        st.done = { start: (r.appointment && r.appointment.start) || st.slot.start }; st.sandbox = !!r.sandbox || st.sandbox;
-        if (o.onBooked) try { o.onBooked({ service: st.svc, start: st.done.start, email: st.f.email, name: `${st.f.first} ${st.f.last}` }); } catch (x) {}
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        finish(r, st.slot.start);
       } catch (x) {
         st.error = x.message || t.err;
         if (x.code === 409) { st.busy = false; st.notice = st.error; st.error = ""; await load(); return; }
@@ -275,7 +312,7 @@
     } else if (!o.demo && !o.admin) {
       // Clients only see the new form once Mindbody is live; until then, the Mindbody widget straight away
       el.innerHTML = `<p class="muted"><span class="spin"></span>${esc(t.loading)}</p>`;
-      call({ action: "ping" }).then((r) => { if (r.sandbox) fallback(); else if (st.svc) load(); else draw(); }, () => fallback());
+      call({ action: "ping" }).then((r) => { if (r.sandbox) fallback(); else if (paidBack) resume(); else if (st.svc) load(); else draw(); }, () => fallback());
     } else if (st.svc) load(); else draw();
     return { setService(id) { st.svc = id; load(); } };
   }
