@@ -57,7 +57,7 @@
   const CATS = ["VIP", "RUS", "ENG", "Serenity Moon"];
   const PREF = { email: "Email", phone: "Phone call", whatsapp: "WhatsApp", telegram: "Telegram" };
 
-  let tab = "requests", sel = null, draft = null, editing = {}, reqFilter = "new", cliFilter = "all", arcFilter = "all", libAud = "all", libWho = "", emFilter = "all", emBox = "inbox", inboxState = DEMO ? "ok" : "";
+  let tab = "home", linksOpen = false, sel = null, draft = null, editing = {}, reqFilter = "new", cliFilter = "all", arcFilter = "all", libAud = "all", libWho = "", emFilter = "all", emBox = "inbox", inboxState = DEMO ? "ok" : "";
   const qs = { requests: "", clients: "", archive: "", emails: "", crm: "" };
   let bookSvc = "", bookWho = "", bookEmail = "";
   const DB = { inquiries: [], milabrownclients: [], profiles: [], modalities: [], library_items: [], retreats: [], client_services: [], protocols: [], retreat_attendance: [], email_log: [], email_inbox: [], bookings: [], articles: [], crm_contacts: [], products: [] };
@@ -395,9 +395,9 @@
   }
 
   // ---------- views ----------
-  const NAV = [["requests", "Requests", '<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>'], ["clients", "Clients", '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>'],
+  const NAV = [["home", "Home", '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>'], ["requests", "Requests", '<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>'], ["clients", "Clients", '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>'],
     ["library", "Library", '<path d="M5 4h4v16H5zM10 4h4v16h-4zM15.5 4.5l3.8 1-3.8 14.6-3.6-1"/>'], ["blog", "Blog", '<path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8 12h8M8 15.5h8M8 9h4"/>'], ["shop", "Shop", '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'], ["modalities", "Modalities", '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="8" r="4"/><circle cx="12" cy="16" r="4"/>'],
-    ["retreats", "Retreats", '<path d="M3 20h18M6 20l6-14 6 14M9.5 13h5"/>'], ["booking", "Booking", '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M8 14h3v3H8z"/>'], ["emails", "Emails", '<path d="M3 11.5 21 4l-7.5 18-2.5-7.5z"/><path d="m11 14.5 10-10.5"/>'], ["archive", "Archive", '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/>']];
+    ["retreats", "Events", '<path d="M3 20h18M6 20l6-14 6 14M9.5 13h5"/>'], ["booking", "Booking", '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M8 14h3v3H8z"/>'], ["emails", "Emails", '<path d="M3 11.5 21 4l-7.5 18-2.5-7.5z"/><path d="m11 14.5 10-10.5"/>'], ["archive", "Archive", '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/>']];
   const head = (e, t, p) => `<div class="view-head"><p class="eyebrow">${e}</p><h2>${t}</h2>${p ? `<p class="muted">${p}</p>` : ""}</div>`;
   const chips = (name, cur, opts) => `<div class="filters" role="group">${opts.map(([v, t]) => `<button class="chip" type="button" data-chip="${name}" data-v="${v}" aria-pressed="${v === cur}">${t}</button>`).join("")}</div>`;
   const search = (name, ph) => `<input class="search" type="search" data-search="${name}" value="${esc(qs[name])}" placeholder="${ph}" aria-label="${ph}">`;
@@ -407,7 +407,7 @@
   function render() {
     const fresh = DB.inquiries.filter((r) => !r.archived && !r.contacted).length;
     $("nav").innerHTML = NAV.map(([k, t, ic]) => `<button type="button" data-tab="${k}" aria-current="${k === tab ? "page" : "false"}"><svg viewBox="0 0 24 24">${ic}</svg>${t}${k === "requests" && fresh ? `<span class="count badge-new">${fresh}</span>` : ""}${k === "emails" && unread() ? `<span class="count badge-new">${unread()}</span>` : ""}${k === "booking" && newBookings() ? `<span class="count badge-new" title="New sessions waiting for your confirmation">${newBookings()}</span>` : ""}</button>`).join("");
-    $("view").innerHTML = ({ requests: vRequests, clients: vClients, library: vLibrary, blog: vBlog, shop: vShop, modalities: vModalities, retreats: vRetreats, booking: vBooking, emails: vEmails, archive: vArchive })[tab]();
+    $("view").innerHTML = ({ home: vHome, requests: vRequests, clients: vClients, library: vLibrary, blog: vBlog, shop: vShop, modalities: vModalities, retreats: vRetreats, booking: vBooking, emails: vEmails, archive: vArchive })[tab]();
     if (tab === "booking" && $("mb-book-slot")) $("mb-book-slot").appendChild(bookForm());
     if (mbUp === undefined) loadUpcoming(); // also feeds the Booking badge and the gold circles in Clients
   }
@@ -991,9 +991,62 @@
     return head("What you offer", "Modalities", "Shown to clients in their Serene Portal.") + formHtml("modalities", editing.modalities ? "Edit modality" : "Add a modality", editing.modalities) +
       `<div class="panel"><h3>All modalities</h3>${listHtml("modalities", DB.modalities, (r) => `<b>${esc(r.title)}</b>${r.category ? ` <span class="muted small">· ${esc(r.category)}</span>` : ""}${r.active ? "" : ` <span class="pill paused">hidden</span>`}`)}</div>` + sitesBox();
   }
+  // ---------- Home: overview and Mila's links ----------
+  const MY_LINKS = [
+    ["WEBDESIGN MilaBrown.pro", [
+      ["MB-MAIN · milabrown.pro", "Main landing page", "https://milabrown.pro/"],
+      ["MB-SG · Sacred Geometry", "milabrown.pro/sacredgeometry", "https://milabrown.pro/sacredgeometry/"],
+      ["MB-SHOP · Shop", "milabrown.pro/shop", "https://milabrown.pro/shop/"],
+      ["Vedic astrology", "milabrown.pro/vedicastrology", "https://milabrown.pro/vedicastrology/"],
+      ["Jyotish compatibility tool", "milabrown.pro/vedicastrology/compatibilitytool", "https://milabrown.pro/vedicastrology/compatibilitytool/"],
+      ["Jyotish compatibility tool (private)", "…/Jyotishcompatibilitytool/private777", "https://milabrown.pro/vedicastrology/Jyotishcompatibilitytool/private777/"],
+      ["MB-RET · “I AM” Retreat (EN)", "retreat.milabrown.pro", "https://retreat.milabrown.pro/"],
+      ["MB-RET · “I AM” Retreat (RU)", "retreat.milabrown.pro/rus", "https://retreat.milabrown.pro/rus/"],
+      ["MB-PORT · Sanctuary client portal", "portal.milabrown.pro", "https://portal.milabrown.pro/"],
+      ["MB-PADM · Admin", "portal.milabrown.pro/admin", "https://portal.milabrown.pro/admin/"],
+      ["MB-DB · Supabase dashboard", "Database and logins", "https://supabase.com/dashboard/project/sldavkemqnsruvgghnbm"],
+    ]],
+    ["Vedic astrology personal pages", [
+      ["Angelina Leo", "Rahu-Ketu transit 2026-28", "https://milabrown.pro/astrology/rahuketutransit2628-angelina-leo/"],
+      ["Elena Khabarova", "Rahu-Ketu transit 2026-28", "https://milabrown.pro/astrology/rahuketutransit2628-elena-khabarova/"],
+      ["Lena Clark", "Rahu-Ketu transit 2026-28", "https://milabrown.pro/astrology/rahuketutransit2628-lena-clark/"],
+      ["Svetlana Kokoreva-Ralhan", "Rahu-Ketu transit 2026-28", "https://milabrown.pro/astrology/rahuketutransit2628-svetlana-kokoreva-ralhan/"],
+      ["Tatiana Gore", "Rahu-Ketu transit 2026-28", "https://milabrown.pro/astrology/rahuketutransit2628-tatiana-gore/"],
+      ["Yevheniia Morhun", "Rahu-Ketu transit 2026-28", "https://milabrown.pro/astrology/rahuketutransit2628-yevheniia-morhun/"],
+      ["Chris Clark", "Rahu-Ketu transit 2026-28", "https://milabrown.pro/vedicastrology/rahuketutransit2628-Chris-Clark-4/"],
+      ["Tamara", "Birth chart · Rahu-Ketu transits 2026-28", "https://milabrown.pro/vedicastrology/rahuketutransits2628-tamara-birthchart/"],
+      ["Tony Brown", "Full birth chart report", "https://milabrown.pro/vedicastrology/rahuketutransit2628-Tony-Brown-fullbirthchartreport/"],
+      ["Mila Brown", "Full birth chart report", "https://milabrown.pro/vedicastrology/MilaBrown-FullBirthChartReport/"],
+    ]],
+    ["Serenity Moon", [
+      ["EVT · Serenity Moon Events", "Women's club main site", "https://serenitymoonevents.com/"],
+      ["FM · Full Moon circle", "serenitymoonevents.com/fullmoon", "https://serenitymoonevents.com/fullmoon/"],
+      ["MAR · 21-day marathon (RU)", "marathon.serenitymoonevents.com", "https://marathon.serenitymoonevents.com/"],
+      ["MAR-EN · 21-day marathon (EN)", "marathon.serenitymoonevents.com/eng", "https://marathon.serenitymoonevents.com/eng/"],
+      ["PLAT · Participant cabinet", "platform.serenitymoonevents.com", "https://platform.serenitymoonevents.com/"],
+      ["ADM · Serenity Moon admin", "platform.serenitymoonevents.com/admin", "https://platform.serenitymoonevents.com/admin"],
+    ]],
+    ["GitHub upload pages", [
+      ["milabrown-main", "MB-MAIN, MB-SG", "https://github.com/Serenitycode777/milabrown-main/upload/main"],
+      ["milabrown.pro", "MB-RET", "https://github.com/Serenitycode777/milabrown.pro/upload/main"],
+      ["milabrown-portal", "MB-PORT, MB-PADM", "https://github.com/Serenitycode777/milabrown-portal/upload/main"],
+      ["SerenityEVENTS", "EVT, FM", "https://github.com/Serenitycode777/SerenityEVENTS/upload/main"],
+      ["serenitychallenge21", "MAR, MAR-EN, PLAT, ADM", "https://github.com/Serenitycode777/serenitychallenge21/upload/main"],
+    ]],
+  ];
+  function vHome() {
+    const t = todayStr(), cl = people().filter((p) => !(p.crm && p.crm.archived)).length;
+    const up = mbUp === undefined || mbUp === null ? "…" : mbUp.length;
+    const evUp = DB.retreats.filter((r) => r.starts_on && r.starts_on >= t).length;
+    const card = (tabk, num, label, sub) => `<button type="button" class="stat" data-tab="${tabk}" style="text-align:left;cursor:pointer;font:inherit"><b>${num}</b><span>${label}</span>${sub ? `<small class="muted" style="display:block;margin-top:2px">${sub}</small>` : ""}</button>`;
+    const stats = `<div class="stat-row">${card("clients", cl, "Clients", "all together")}${card("library", DB.library_items.length, "Documents in Library")}${card("booking", up, "Booked sessions coming", "from Mindbody")}${card("blog", DB.articles.length, "Articles in Blog", DB.articles.filter((r) => r.published).length + " visible")}${card("shop", DB.products.length, "Items in Shop", DB.products.filter((r) => r.published).length + " visible")}${card("retreats", DB.retreats.length, "Events", evUp + " upcoming")}</div>`;
+    const links = `<div class="actions" style="margin:0 0 12px"><button class="btn${linksOpen ? "" : " ghost"}" type="button" data-mylinks aria-expanded="${linksOpen}">MY LINKS ${linksOpen ? "▲" : "▼"}</button></div>` +
+      (linksOpen ? MY_LINKS.map(([g, items]) => `<div class="panel"><h3>${esc(g)}</h3><div class="list">${items.map(([l, sub, u]) => `<div class="item"><div><b>${esc(l)}</b> <span class="muted small">${esc(sub)}</span></div><div class="actions" style="margin:0;flex:none"><a class="btn ghost sm" href="${esc(u)}" target="_blank" rel="noopener">Open</a></div></div>`).join("")}</div></div>`).join("") : "");
+    return head("Overview", "Home", "Everything at a glance. Tap a number to open that section.") + stats + links;
+  }
   function vRetreats() {
-    return head("Retreats", "Retreats", "Clients see published retreats under Retreats → Upcoming.") + formHtml("retreats", editing.retreats ? "Edit retreat" : "Add a retreat", editing.retreats) +
-      `<div class="panel"><h3>All retreats</h3>${listHtml("retreats", DB.retreats, (r) => `<b>${esc(r.title)}</b> <span class="muted small">${r.starts_on ? fmtDate(r.starts_on) : "any date"}</span>${r.published ? "" : ` <span class="pill paused">hidden</span>`}`)}</div>`;
+    return head("Events", "Events", "Clients see published events under Retreats → Upcoming.") + formHtml("retreats", editing.retreats ? "Edit event" : "Add an event", editing.retreats) +
+      `<div class="panel"><h3>All events</h3>${listHtml("retreats", DB.retreats, (r) => `<b>${esc(r.title)}</b> <span class="muted small">${r.starts_on ? fmtDate(r.starts_on) : "any date"}</span>${r.published ? "" : ` <span class="pill paused">hidden</span>`}`)}</div>`;
   }
   // ---------- booking (Mindbody calendar) ----------
   const MB_WIDGET = "https://go.mindbodyonline.com/book/widgets/appointments/view/b4745589b68";
@@ -1089,7 +1142,7 @@
       const added = await autoAddConfirmed();
       if (added) toast(`Added ${added} confirmed session${added > 1 ? "s" : ""} to clients' services in the portal`);
     } catch (x) { mbUp = []; mbUpErr = x.message || "Couldn't load Mindbody."; }
-    if (tab === "booking" || (tab === "clients" && !draft && !Object.keys(editing).length)) render(); else bookingBadge();
+    if (tab === "booking" || tab === "home" || (tab === "clients" && !draft && !Object.keys(editing).length)) render(); else bookingBadge();
   }
   // Booking badge: new sessions that still need your confirmation
   function newBookings() { return (mbUp || []).filter((a) => !isConfirmed(a)).length; }
@@ -1351,6 +1404,7 @@
     if ((el = T("[data-inunread]"))) { e.preventDefault(); const d = el.closest("details"); markRead(el.dataset.inunread, false); if (d) d.open = false; return; }
     if ((el = T("[data-inarch]"))) { const m = DB.email_inbox.find((x) => x.id === el.dataset.inarch); if (m) { if (!DEMO) { try { await sb.from("email_inbox").update({ archived: true }).eq("id", m.id); } catch { toast("Couldn't archive. Please try again."); return; } } DB.email_inbox = DB.email_inbox.filter((x) => x !== m); toast("Removed from the inbox (it stays in Gmail)"); render(); } return; }
     if (T("[data-mailclose]")) { $("mail-dlg").close(); return; }
+    if (T("[data-mylinks]")) { linksOpen = !linksOpen; render(); return; }
     if ((el = T("[data-tab]"))) { tab = el.dataset.tab; editing = {}; draft = null; render(); return; }
     if ((el = T("[data-sel]"))) { selectPerson(el.dataset.sel); return; }
     if ((el = T("[data-openclient]"))) { tab = "clients"; selectPerson(el.dataset.openclient); return; }
