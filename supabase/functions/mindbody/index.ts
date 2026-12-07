@@ -21,6 +21,7 @@ const SERVICES: Record<number, { name: string; min: number }> = {
   15: { name: "VedaPulse Diagnostics · Full", min: 90 },
   14: { name: "Coaching & Mentorship", min: 60 },
   16: { name: "Sound Healing Bath · Private Session", min: 60 },
+  17: { name: "Vedic Astrology Add-on Reading", min: 45 },
 };
 const LEAD_HOURS = 72;      // clients book at least 72 hours ahead
 const ADMIN_LEAD_HOURS = 1; // Mila can book almost anything
