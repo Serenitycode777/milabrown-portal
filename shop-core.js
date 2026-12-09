@@ -7,6 +7,7 @@
   const KEY = "sb_publishable_CqLtNh6mFW-VVRP0P23_jA_D-UUrkVr"; // public key, designed to be in web pages
   const CATS = [
     ["gift-cards", "Gift cards", "Подарочные сертификаты", '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zm0 0c2-4 6-4 6-1.5S14 8 12 8z"/>'],
+    ["books", "Books", "Книги", '<path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5v13"/>'],
     ["candles", "Candles", "Свечи", '<path d="M8 10h8v11H8z"/><path d="M12 10V7"/><path d="M12 2.5c1.6 1.6 1.6 3.4 0 4.5-1.6-1.1-1.6-2.9 0-4.5z"/>'],
     ["essential-oils", "Essential oils", "Эфирные масла", '<path d="M10 3h4v3h-4z"/><path d="M9 6h6l1 3v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V9z"/><path d="M8 13h8"/>'],
     ["sound-bowls", "Sound bowls", "Поющие чаши", '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M7 21h10"/><path d="M17 3l3 5"/>'],
@@ -21,7 +22,7 @@
       none: "Nothing matches these filters.", soon: "New products are on their way. Please check back soon.", loading: "Loading the shop…", err: "The shop didn't load. Please refresh the page.",
       buy: "Buy now", ask: "Ask Mila", sold: "Sold out", sale: "Sale", isNew: "New", featured: "Mila's pick", from: "from", details: "Details",
       share: "Copy link", copied: "Link copied", close: "Close", secure: "Secure payment. You'll get a receipt by email.", sample: "Sample product (preview only)",
-      questions: "Questions about a product?", write: "Write to me",
+      questions: "Questions about a product?", write: "Write to me", read: "Read online",
     },
     ru: {
       all: "Все", search: "Поиск по магазину…", sort: "Сортировка", sorts: [["featured", "Рекомендуемые"], ["new", "Новинки"], ["price-asc", "Сначала дешевле"], ["price-desc", "Сначала дороже"], ["name", "По названию"]],
@@ -30,13 +31,17 @@
       none: "Ничего не найдено.", soon: "Скоро здесь появятся новые товары.", loading: "Загружаем магазин…", err: "Магазин не загрузился. Обновите страницу.",
       buy: "Купить", ask: "Спросить Милу", sold: "Нет в наличии", sale: "Скидка", isNew: "Новинка", featured: "Выбор Милы", from: "от", details: "Подробнее",
       share: "Скопировать ссылку", copied: "Ссылка скопирована", close: "Закрыть", secure: "Безопасная оплата. Чек придёт на email.", sample: "Пример товара (только в превью)",
-      questions: "Вопросы о товаре?", write: "Напишите мне",
+      questions: "Вопросы о товаре?", write: "Напишите мне", read: "Читать онлайн",
     },
   };
   const DEMO = [
     { id: "gift-100", category: "gift-cards", name: "Gift Card · $100", name_ru: "Подарочный сертификат · $100", price: 100, featured: true, in_stock: true, sort: 1, created_at: "2026-11-29",
       image_path: "https://milabrown.pro/gift-card.webp", buy_url: "https://buy.stripe.com/dRm5kD2H47Ii1BHcpV5Ne0g",
       description: "Give the gift of calm: a $100 gift card towards a private session with Mila.", description_ru: "Подарите спокойствие: сертификат на $100 для индивидуальной сессии с Милой." },
+    { id: "serenity-world-book", category: "books", name: "Serenity World: Journey to Yourself", name_ru: "Serenity World: Путь к себе", price: 5, price_max: 21, featured: true, in_stock: true, sort: 2, created_at: "2026-12-09",
+      image_path: "https://milabrown.pro/shop/serenitybook/pages/p-001.jpg", buy_url: "https://buy.stripe.com/6oUbJ10yW0fQ3JP0Hd5Ne0i", read_url: "https://milabrown.pro/shop/serenitybook/",
+      description: "A holistic guide to 50 modalities & practices for body, mind and soul. Read the first 50 pages free online, then download the complete book in English and Russian. Pay what feels right, $5–$21.",
+      description_ru: "Холистический путеводитель по 50 методикам и практикам для тела, ума и души. Первые 50 страниц — бесплатно онлайн, полную книгу на английском и русском можно скачать. Цена на ваше усмотрение: $5–$21." },
     { id: "s1", sample: true, category: "candles", name: "Sample: Lavender soy candle", price: 32, compare_at: 38, in_stock: true, created_at: "2026-11-28", description: "Sample product to show how the shop looks." },
     { id: "s2", sample: true, category: "essential-oils", name: "Sample: Calm blend oil, 10 ml", price: 24, in_stock: true, created_at: "2026-10-01", description: "Sample product to show how the shop looks." },
     { id: "s3", sample: true, category: "sound-bowls", name: "Sample: Tibetan singing bowl", price: 145, in_stock: false, created_at: "2026-09-01", description: "Sample product to show how the shop looks." },
@@ -88,6 +93,8 @@
 .mbs-card:focus-visible{outline:2px solid var(--i);outline-offset:3px}
 .mbs-pic{position:relative;aspect-ratio:4/3;background:linear-gradient(150deg,#efe9f2,#e3eef0);display:grid;place-items:center;overflow:hidden}
 .mbs-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.mbs-pic.book{background:radial-gradient(ellipse at 50% 30%,#3d2a6b,#1d3f52)}
+.mbs-pic.book img{position:absolute;inset:0;object-fit:contain;padding:14px;filter:drop-shadow(0 8px 18px rgba(0,0,0,.35))}
 .mbs-pic svg{width:46px;height:46px;fill:none;stroke:var(--m);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
 .mbs-badges{position:absolute;top:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap}
 .mbs-b{font:500 .66rem var(--body,"Jost",sans-serif);letter-spacing:.12em;text-transform:uppercase;padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.92);color:var(--i)}
@@ -170,8 +177,9 @@
       return r.slice().sort(by[S.sort] || by.featured);
     }
     const badges = (p) => `${p.sample ? `<span class="mbs-b mbs-sm">${esc(L === "ru" ? "Пример" : "Sample")}</span>` : ""}${p.in_stock === false ? `<span class="mbs-b mbs-so">${t.sold}</span>` : ""}${onSale(p) ? `<span class="mbs-b mbs-sl">${t.sale}</span>` : ""}${p.featured ? `<span class="mbs-b mbs-pk">${t.featured}</span>` : ""}${isNew(p) && !p.featured ? `<span class="mbs-b">${t.isNew}</span>` : ""}`;
-    const pic = (p) => `<div class="mbs-pic">${p.image_path ? `<img src="${esc(img(p.image_path))}" alt="${esc(nm(p))}" loading="lazy">` : ico((catOf(p.category) || CATS[0])[3])}<div class="mbs-badges">${badges(p)}</div></div>`;
-    const price = (p) => `<div class="mbs-price">${money(p.price, L)}${onSale(p) ? ` <s>${money(p.compare_at, L)}</s>` : ""}</div>`;
+    const pic = (p) => `<div class="mbs-pic${p.category === "books" ? " book" : ""}">${p.image_path ? `<img src="${esc(img(p.image_path))}" alt="${esc(nm(p))}" loading="lazy">` : ico((catOf(p.category) || CATS[0])[3])}<div class="mbs-badges">${badges(p)}</div></div>`;
+    const range = (p) => money(p.price, L) + (Number(p.price_max) > Number(p.price) ? "–" + money(p.price_max, L) : "");
+    const price = (p) => `<div class="mbs-price">${range(p)}${onSale(p) ? ` <s>${money(p.compare_at, L)}</s>` : ""}</div>`;
 
     function draw() {
       if (err) { root.innerHTML = `<div class="mbs-empty">${t.err}</div>`; return; }
@@ -194,7 +202,7 @@
           <label class="mbs-check"><input type="checkbox" data-f="sale" ${S.sale ? "checked" : ""}> ${t.onSale}</label>
         </div>
         <p class="mbs-count" aria-live="polite">${t.results(rows.length)}${active ? ` <button type="button" class="mbs-link" data-clear>${t.clear}</button>` : ""}</p>
-        ${rows.length ? `<div class="mbs-grid">${rows.map((p) => `<button type="button" class="mbs-card" data-p="${esc(p.id)}" aria-label="${esc(nm(p))}, ${money(p.price, L)}">${pic(p)}<div class="mbs-body"><span class="mbs-cat-l">${esc(catName(p.category))}</span><h3 class="mbs-name">${esc(nm(p))}</h3>${price(p)}</div></button>`).join("")}</div>`
+        ${rows.length ? `<div class="mbs-grid">${rows.map((p) => `<button type="button" class="mbs-card" data-p="${esc(p.id)}" aria-label="${esc(nm(p))}, ${range(p)}">${pic(p)}<div class="mbs-body"><span class="mbs-cat-l">${esc(catName(p.category))}</span><h3 class="mbs-name">${esc(nm(p))}</h3>${price(p)}</div></button>`).join("")}</div>`
           : `<div class="mbs-empty">${items.length && active ? t.none : t.soon}</div>`}`;
       if (hadFocus) { const i = root.querySelector(".mbs-bar input[type=search]"); i.focus(); i.setSelectionRange(pos, pos); }
       const cats = root.querySelector(".mbs-cats");
@@ -219,7 +227,7 @@
         <span class="mbs-cat-l">${esc(catName(p.category))}</span><h3 class="mbs-name">${esc(nm(p))}</h3>${price(p)}
         ${ds(p) ? `<p>${esc(ds(p))}</p>` : ""}${p.sample ? `<p class="mbs-small">${t.sample}</p>` : ""}
         <div class="mbs-acts">${can ? `<a class="mbs-btn" href="${esc(p.buy_url)}" target="_blank" rel="noopener">${t.buy}</a>` : p.in_stock === false ? `<span class="mbs-btn" aria-disabled="true">${t.sold}</span>` : `<a class="mbs-btn" href="${esc(o.contact)}">${t.ask}</a>`}
-          <button class="mbs-btn ghost" type="button" data-copy>${t.share}</button></div>
+          ${/^https:\/\//i.test(p.read_url || "") ? `<a class="mbs-btn ghost" href="${esc(p.read_url)}${L === "ru" ? "?lang=ru" : ""}">${t.read}</a>` : ""}<button class="mbs-btn ghost" type="button" data-copy>${t.share}</button></div>
         ${can ? `<p class="mbs-small">${t.secure}</p>` : ""}<p class="mbs-small">${t.questions} <a href="${esc(o.contact)}" style="color:var(--i)">${t.write}</a>.</p></div></div>`;
       writeHash(p.id);
       if (!dlg.open) dlg.showModal();
