@@ -122,8 +122,10 @@
       { k: "category", t: "select", l: "Category", o: () => SHOP_CATS.map(([v, n]) => [v, n]) },
       { k: "price", t: "number", l: "Price, $", req: true },
       { k: "compare_at", t: "number", l: "Old price, $ (shows a Sale badge)" },
+      { k: "price_max", t: "number", l: "Up to, $ (optional: pay-what-you-want range, e.g. $5–$21)" },
       { k: "sort", t: "number", l: "Order in the shop (1 = first)" },
       { k: "buy_url", t: "url", l: "Payment link (Stripe or Mindbody), opens when a client clicks Buy", wide: true },
+      { k: "read_url", t: "url", l: "Read online / preview link (optional, adds a second button)", wide: true },
       { k: "mindbody_id", t: "text", l: "Mindbody product ID (optional, for your records)" },
       { k: "tags", t: "text", l: "Search words (optional), e.g. lavender, sleep" },
       { k: "image_path", t: "file", l: "Photo (square or 4:3, JPG/PNG/WebP)", bucket: "shop", accept: "image/*", img: true, wide: true },
@@ -360,6 +362,8 @@
       if (!(Number(out.price) >= 0) || out.price === null) throw new Error("Please add the price.");
       if (out.compare_at !== null && out.compare_at !== undefined && !(Number(out.compare_at) > Number(out.price))) out.compare_at = null;
       if (out.buy_url && !/^https:\/\//i.test(out.buy_url)) throw new Error("The payment link should start with https://");
+      if (out.read_url && !/^https:\/\//i.test(out.read_url)) throw new Error("The read online link should start with https://");
+      if (out.price_max !== null && out.price_max !== undefined && out.price_max !== "" && !(Number(out.price_max) > Number(out.price))) out.price_max = null;
     }
     if (table === "articles") {
       if (!out.body && !out.body_ru) throw new Error("Please write the article text, in English or in Russian.");
@@ -905,7 +909,7 @@
   const hasTxt = (v) => !!(v && String(v).replace(/<[^>]+>/g, "").trim());
   const langPills = (r) => ["en", "ru"].map((c) => hasTxt(r["body" + SUF[c]]) ? `<span class="pill active">${c.toUpperCase()}</span>` : `<span class="pill">no ${c === "ru" ? "Russian" : "English"}</span>`).join(" ");
   // ---------- Shop: products for milabrown.pro/shop and the Serene Portal ----------
-  const SHOP_CATS = [["gift-cards", "Gift cards"], ["candles", "Candles"], ["essential-oils", "Essential oils"], ["sound-bowls", "Sound bowls"], ["aroma-rollers", "Aroma rollers"], ["meditation-sets", "Meditation sets"]];
+  const SHOP_CATS = [["gift-cards", "Gift cards"], ["books", "Books"], ["candles", "Candles"], ["essential-oils", "Essential oils"], ["sound-bowls", "Sound bowls"], ["aroma-rollers", "Aroma rollers"], ["meditation-sets", "Meditation sets"]];
   let shopCat = "", shopQ = "";
   const money = (n) => n == null || n === "" ? "" : "$" + (Number(n) % 1 ? Number(n).toFixed(2) : Number(n));
   function vShop() {
@@ -919,7 +923,7 @@
           <input class="search" type="search" id="shop-q" value="${esc(shopQ)}" placeholder="Search products…" aria-label="Search products"></div>
         ${rows.length ? `<div class="list">${rows.map((r) => `<div class="item"><div class="blog-item">${r.image_path ? `<img class="blog-thumb" src="${esc(shopImg(r.image_path))}" alt="">` : `<span class="blog-thumb" aria-hidden="true"></span>`}<div>
           <b>${esc(r.name)}</b> <span class="muted small">· ${esc((SHOP_CATS.find((c) => c[0] === r.category) || ["", r.category || ""])[1])}</span>
-          <p class="small" style="margin:2px 0"><b>${money(r.price)}</b>${r.compare_at ? ` <s class="muted">${money(r.compare_at)}</s>` : ""}${r.buy_url ? "" : ` · <span class="pill paused">no payment link</span>`}</p>
+          <p class="small" style="margin:2px 0"><b>${money(r.price)}${Number(r.price_max) > Number(r.price) ? "–" + money(r.price_max) : ""}</b>${r.compare_at ? ` <s class="muted">${money(r.compare_at)}</s>` : ""}${r.buy_url ? "" : ` · <span class="pill paused">no payment link</span>`}</p>
           <div class="shop-flags">${[["published", "Visible"], ["in_stock", "In stock"], ["featured", "Mila's pick"]].map(([k, l]) => `<label class="check small"><input type="checkbox" data-pflag="${k}" data-id="${esc(r.id)}" ${r[k] ? "checked" : ""}> ${l}</label>`).join("")}</div></div></div>
           <div class="actions" style="margin:0;flex:none"><a class="btn ghost sm" href="https://milabrown.pro/shop/#p=${encodeURIComponent(r.id)}" target="_blank" rel="noopener">View</a><button class="btn ghost sm" type="button" data-edit="products" data-id="${r.id}">Edit</button><button class="btn danger sm" type="button" data-del="products" data-id="${r.id}">Delete</button></div></div>`).join("")}</div>`
           : `<p class="muted small">${all.length ? "No products match." : "No products yet. Add the first one above."}</p>`}</div>`;
