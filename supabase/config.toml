@@ -25,3 +25,9 @@ entrypoint = "./functions/mail-inbox/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/compat-email/index.ts"
+
+# Serenity World book (MB-SHOP /shop/serenitybook): checks the Stripe payment, gives PDF download links or emails them. Open to buyers by design.
+[functions.book-access]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/book-access/index.ts"
