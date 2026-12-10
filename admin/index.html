@@ -119,7 +119,7 @@
     products: [
       { k: "name", t: "text", l: "Product name", req: true, wide: true },
       { k: "name_ru", t: "text", l: "Название по-русски (optional)", wide: true },
-      { k: "category", t: "select", l: "Category", o: () => SHOP_CATS.map(([v, n]) => [v, n]) },
+      { k: "category", t: "select", l: "Category", o: () => [...SHOP_CATS.map(([v, n]) => [v, n]), ["__new", "＋ New category…"]] },
       { k: "price", t: "number", l: "Price, $", req: true },
       { k: "compare_at", t: "number", l: "Old price, $ (shows a Sale badge)" },
       { k: "price_max", t: "number", l: "Up to, $ (optional: pay-what-you-want range, e.g. $5–$21)" },
@@ -250,7 +250,7 @@
   async function loadAll() {
     if (DEMO) { if (!DB.profiles.length) demoData(); return; }
     const opt = (p) => p.then((r) => (r.error ? [] : r.data)); // old tables may be missing in a fresh project
-    const [inq, crm, p, m, l, r, em, inb, bk, ar, crmAll, prodAll] = await Promise.all([
+    const [inq, crm, p, m, l, r, em, inb, bk, ar, crmAll, prodAll, cats] = await Promise.all([
       opt(sb.from("inquiries").select("*").order("created_at", { ascending: false })),
       opt(sb.from("milabrownclients").select("*").order("created_at", { ascending: false })),
       q(sb.from("profiles").select("*").order("created_at", { ascending: false })),
@@ -263,8 +263,9 @@
       opt(sb.from("articles").select("*").order("published_on", { ascending: false }).order("created_at", { ascending: false })),
       loadCrm(),
       opt(sb.from("products").select("*").order("sort", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false })),
+      opt(sb.from("shop_categories").select("*").order("sort", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true })),
     ]);
-    DB.crm_contacts = crmAll; DB.products = prodAll;
+    DB.crm_contacts = crmAll; DB.products = prodAll; DB.shop_categories = cats; mergeCats();
     Object.assign(DB, { inquiries: inq, milabrownclients: crm, profiles: p, modalities: m, library_items: l, retreats: r, email_log: em, email_inbox: inb, bookings: bk, articles: ar });
   }
   async function loadPortal(profileId) {
@@ -910,6 +911,27 @@
   const langPills = (r) => ["en", "ru"].map((c) => hasTxt(r["body" + SUF[c]]) ? `<span class="pill active">${c.toUpperCase()}</span>` : `<span class="pill">no ${c === "ru" ? "Russian" : "English"}</span>`).join(" ");
   // ---------- Shop: products for milabrown.pro/shop and the Serene Portal ----------
   const SHOP_CATS = [["gift-cards", "Gift cards"], ["books", "Books"], ["candles", "Candles"], ["essential-oils", "Essential oils"], ["sound-bowls", "Sound bowls"], ["aroma-rollers", "Aroma rollers"], ["meditation-sets", "Meditation sets"]];
+  const BUILTIN_CATS = SHOP_CATS.length;
+  function mergeCats() { SHOP_CATS.length = BUILTIN_CATS; (DB.shop_categories || []).forEach((c) => { if (c.slug && !SHOP_CATS.some((k) => k[0] === c.slug)) SHOP_CATS.push([c.slug, c.name]); }); }
+  const slugify = (t) => String(t).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9а-яё]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  // "+ New category…" in the product form's Category list: asks for the English and Russian names and saves it
+  document.addEventListener("change", async (e) => {
+    const sel = e.target; if (sel.id !== "products-category" || sel.value !== "__new") return;
+    const prev = sel.dataset.prev || SHOP_CATS[0][0];
+    const name = (prompt("New category name in English (e.g. Crystals):") || "").trim();
+    if (!name) { sel.value = prev; return; }
+    const name_ru = (prompt("Название категории по-русски (необязательно):") || "").trim();
+    let slug = slugify(name) || "cat-" + Date.now();
+    if (SHOP_CATS.some((c) => c[0] === slug)) { toast("This category already exists"); sel.value = slug; return; }
+    try {
+      if (DEMO) DB.shop_categories = [...(DB.shop_categories || []), { slug, name, name_ru: name_ru || null }];
+      else { const row = await q(sb.from("shop_categories").insert({ slug, name, name_ru: name_ru || null }).select().single()); DB.shop_categories = [...(DB.shop_categories || []), row]; }
+      mergeCats();
+      const o = document.createElement("option"); o.value = slug; o.textContent = name; sel.insertBefore(o, sel.querySelector('option[value="__new"]')); sel.value = slug; sel.dataset.prev = slug;
+      toast("Category added: " + name);
+    } catch (x) { sel.value = prev; toast("Couldn't add the category. Run the shop_categories SQL first, then try again."); }
+  });
+  document.addEventListener("focusin", (e) => { if (e.target.id === "products-category") e.target.dataset.prev = e.target.value; });
   let shopCat = "", shopQ = "";
   const money = (n) => n == null || n === "" ? "" : "$" + (Number(n) % 1 ? Number(n).toFixed(2) : Number(n));
   function vShop() {
