@@ -14,6 +14,7 @@
     ["aroma-rollers", "Aroma rollers", "Аромароллеры", '<rect x="9" y="7" width="6" height="14" rx="2"/><circle cx="12" cy="4.5" r="2"/><path d="M9 12h6"/>'],
     ["meditation-sets", "Meditation sets", "Наборы для медитации", '<circle cx="12" cy="5" r="2.2"/><path d="M12 8v5M5 14c2.5 0 4.5-1 7-1s4.5 1 7 1M4 19c3-2 5-2.5 8-2.5s5 .5 8 2.5"/>'],
   ];
+  const TAG_ICON = '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>';
   const T = {
     en: {
       all: "All", search: "Search the shop…", sort: "Sort", sorts: [["featured", "Featured"], ["new", "Newest"], ["price-asc", "Price: low to high"], ["price-desc", "Price: high to low"], ["name", "Name A–Z"]],
@@ -92,9 +93,12 @@
 .mbs-card:hover,.mbs-card:focus-visible{transform:translateY(-3px);box-shadow:0 22px 44px -26px rgba(46,40,64,.6)}
 .mbs-card:focus-visible{outline:2px solid var(--i);outline-offset:3px}
 .mbs-pic{position:relative;aspect-ratio:4/3;background:linear-gradient(150deg,#efe9f2,#e3eef0);display:grid;place-items:center;overflow:hidden}
-.mbs-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.mbs-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.mbs-pic img.bg{object-fit:cover;filter:blur(16px) saturate(1.15);transform:scale(1.2);opacity:.6}
+.mbs-pic .mbs-badges{z-index:1}
 .mbs-pic.book{background:radial-gradient(ellipse at 50% 30%,#3d2a6b,#1d3f52)}
-.mbs-pic.book img{position:absolute;inset:0;object-fit:contain;padding:14px;filter:drop-shadow(0 8px 18px rgba(0,0,0,.35))}
+.mbs-pic.book img.bg{display:none}
+.mbs-pic.book img{object-fit:contain;padding:14px;filter:drop-shadow(0 8px 18px rgba(0,0,0,.35))}
 .mbs-pic svg{width:46px;height:46px;fill:none;stroke:var(--m);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
 .mbs-badges{position:absolute;top:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap}
 .mbs-b{font:500 .66rem var(--body,"Jost",sans-serif);letter-spacing:.12em;text-transform:uppercase;padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.92);color:var(--i)}
@@ -131,6 +135,11 @@
     if (o.demo) return DEMO.map((p) => Object.assign({}, p));
     const r = await fetch(SB + "/rest/v1/products?select=*&published=eq.true&order=sort.asc.nullslast,created_at.desc", { headers: { apikey: KEY, Authorization: "Bearer " + KEY } });
     if (!r.ok) throw new Error("load " + r.status);
+    // categories Mila added in the admin (table shop_categories); a missing table is simply ignored
+    try {
+      const c = await fetch(SB + "/rest/v1/shop_categories?select=*&order=sort.asc.nullslast,created_at.asc", { headers: { apikey: KEY, Authorization: "Bearer " + KEY } });
+      if (c.ok) (await c.json()).forEach((x) => { if (x.slug && !CATS.some((k) => k[0] === x.slug)) CATS.push([x.slug, x.name, x.name_ru || x.name, TAG_ICON]); });
+    } catch (e) { /* ignore */ }
     return r.json();
   }
 
@@ -177,7 +186,7 @@
       return r.slice().sort(by[S.sort] || by.featured);
     }
     const badges = (p) => `${p.sample ? `<span class="mbs-b mbs-sm">${esc(L === "ru" ? "Пример" : "Sample")}</span>` : ""}${p.in_stock === false ? `<span class="mbs-b mbs-so">${t.sold}</span>` : ""}${onSale(p) ? `<span class="mbs-b mbs-sl">${t.sale}</span>` : ""}${p.featured ? `<span class="mbs-b mbs-pk">${t.featured}</span>` : ""}${isNew(p) && !p.featured ? `<span class="mbs-b">${t.isNew}</span>` : ""}`;
-    const pic = (p) => `<div class="mbs-pic${p.category === "books" ? " book" : ""}">${p.image_path ? `<img src="${esc(img(p.image_path))}" alt="${esc(nm(p))}" loading="lazy">` : ico((catOf(p.category) || CATS[0])[3])}<div class="mbs-badges">${badges(p)}</div></div>`;
+    const pic = (p) => `<div class="mbs-pic${p.category === "books" ? " book" : ""}">${p.image_path ? `<img class="bg" src="${esc(img(p.image_path))}" alt="" aria-hidden="true" loading="lazy"><img src="${esc(img(p.image_path))}" alt="${esc(nm(p))}" loading="lazy">` : ico((catOf(p.category) || CATS[0])[3])}<div class="mbs-badges">${badges(p)}</div></div>`;
     const range = (p) => money(p.price, L) + (Number(p.price_max) > Number(p.price) ? "–" + money(p.price_max, L) : "");
     const price = (p) => `<div class="mbs-price">${range(p)}${onSale(p) ? ` <s>${money(p.compare_at, L)}</s>` : ""}</div>`;
 
