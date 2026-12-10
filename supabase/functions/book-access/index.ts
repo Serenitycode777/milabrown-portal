@@ -8,6 +8,15 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const FROM = "Mila Brown <mila@milabrown.pro>";
 const REPLY_TO = "mila@milabrown.pro";
 const BUCKET = "books";
+const BOOK_FORMAT = "Serenity World book purchase";
+// Save the buyer as a request in the admin (Requests) once per address. Never fails the request.
+async function recordRequest(sb: ReturnType<typeof createClient>, email: string, name: string | null, note: string) {
+  try {
+    if (!email) return;
+    const { data: ex } = await sb.from("inquiries").select("id").ilike("email", email).eq("format", BOOK_FORMAT).maybeSingle();
+    if (!ex) await sb.from("inquiries").insert({ name: name || email, email, format: BOOK_FORMAT, goal: note });
+  } catch (_e) { /* ignore */ }
+}
 const FILES: Record<string, { path: string; name: string; label: { en: string; ru: string } }> = {
   en: { path: "serenity-world-en.pdf", name: "Serenity-World-Mila-Brown-EN.pdf", label: { en: "English edition", ru: "Английская версия" } },
   ru: { path: "serenity-world-ru.pdf", name: "Serenity-World-Mila-Brown-RU.pdf", label: { en: "Russian edition", ru: "Русская версия" } },
@@ -97,6 +106,8 @@ Deno.serve(async (req) => {
     const buyer = String(s.customer_details?.email ?? "").toLowerCase();
 
     // keep a record of the order (for Mila); never fails the request
+    const amountTxt = `Paid ${((s.amount_total ?? 0) / 100).toFixed(2)} ${String(s.currency ?? "").toUpperCase()}`.trim();
+    await recordRequest(sb, buyer, s.customer_details?.name ?? null, amountTxt);
     try {
       await sb.from("book_orders").upsert({ session_id: id, email: buyer || null, name: s.customer_details?.name ?? null,
         amount: (s.amount_total ?? 0) / 100, currency: s.currency ?? null, paid_at: new Date((s.created ?? 0) * 1000).toISOString() },
@@ -132,6 +143,7 @@ Deno.serve(async (req) => {
         }),
       });
       if (!r.ok) return json({ error: "send_failed" }, 502);
+      if (email !== buyer) await recordRequest(sb, email, s.customer_details?.name ?? null, `${amountTxt} (PDF sent to this address)`);
       try { await sb.from("book_orders").update({ emailed_to: email, emailed_at: new Date().toISOString() }).eq("session_id", id); } catch (_e) { /* ignore */ }
       return json({ ok: true });
     }

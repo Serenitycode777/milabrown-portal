@@ -31,3 +31,9 @@ entrypoint = "./functions/compat-email/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/book-access/index.ts"
+
+# Ayurveda dosha self-check (milabrown.pro/ayurveda/): emails the visitor their result and saves them as a request in the admin. Open to everyone by design.
+[functions.ayurveda-email]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/ayurveda-email/index.ts"
