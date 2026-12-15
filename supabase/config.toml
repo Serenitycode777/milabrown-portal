@@ -37,3 +37,9 @@ entrypoint = "./functions/book-access/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/ayurveda-email/index.ts"
+
+# Free booklet "From Idea to Practice" (milabrown.pro/coaching/): emails the visitor the download link and saves them as a request in the admin. Open to everyone by design.
+[functions.coaching-guide]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/coaching-guide/index.ts"
