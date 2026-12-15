@@ -8,6 +8,7 @@ const FROM = "Mila Brown <mila@milabrown.pro>";
 const REPLY_TO = "mila@milabrown.pro";
 const FORMAT = "Coaching guide";
 const PDF = "https://milabrown.pro/coaching/From-Idea-to-Practice-Guide.pdf";
+const BONUS = "https://milabrown.pro/coaching/AI-for-Your-Practice-Booklet.pdf";
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -36,9 +37,11 @@ function page(name: string) {
 <a href="https://milabrown.pro" target="_blank"><img src="https://milabrown.pro/mila-logo-email.png" width="150" height="102" alt="Mila Brown" style="display:block;border:0"></a></td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;padding:32px 34px 14px;font-family:'Jost',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.7;color:#4a4458">
 <p style="margin:0 0 10px">${name ? `Hello ${esc(name)}!` : "Hello!"}</p>
-<p style="margin:10px 0 8px;font-family:'Cormorant Garamond',Georgia,serif;font-size:32px;line-height:1.1;color:#5b4b88">Your guide is ready</p>
+<p style="margin:10px 0 8px;font-family:'Cormorant Garamond',Georgia,serif;font-size:32px;line-height:1.1;color:#5b4b88">Your guides are ready</p>
 <p style="margin:0 0 6px">Thank you for your interest. <b style="font-weight:500">From Idea to Practice</b> is a 10-page guide for healers and practitioners: eight steps to create your brand, build your business and be visible, with something to fill in on every page.</p>
 <p style="margin:0">${btn(PDF, "Download the guide (PDF)", "#5b4b88", "#faf2dd")}</p>
+<p style="margin:6px 0 6px"><b style="font-weight:500">Bonus:</b> <b style="font-weight:500">AI for Your Practice</b> is a 10-page booklet on how AI can help you grow your business: the main platforms for texts, design and websites, the combinations I use, and what they cost per month.</p>
+<p style="margin:0">${btn(BONUS, "Download the bonus (PDF)", "#5b4b88", "#faf2dd")}</p>
 <p style="margin:0 0 6px">When you finish the first 30 days, or if you want company along the way, I would love to hear from you. Reply to this email, or book a free discovery call.</p>
 <p style="margin:0">${btn("https://milabrown.pro/?service=8#book", "Book a free discovery call", "#e8d9a8", "#3b2466")}</p>
 <p style="margin:0">${btn("https://milabrown.pro/coaching/", "About coaching and mentorship", "#e8d9a8", "#3b2466")}</p>
@@ -65,7 +68,7 @@ Deno.serve(async (req) => {
     const key = Deno.env.get("RESEND_API_KEY");
     if (!key) return json({ error: "not_configured" }, 500);
 
-    const note = "Downloaded the free guide “From Idea to Practice” (milabrown.pro/coaching).";
+    const note = "Downloaded the free guide “From Idea to Practice” and the bonus “AI for Your Practice” (milabrown.pro/coaching).";
 
     // Save as a request in the admin (Requests). Never blocks the email.
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -94,9 +97,9 @@ Deno.serve(async (req) => {
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         from: FROM, to: [email], reply_to: REPLY_TO,
-        subject: "Your guide: From Idea to Practice",
+        subject: "Your guides: From Idea to Practice + bonus",
         html: page(name),
-        text: `${name ? `Hello ${name}!` : "Hello!"}\n\nYour guide is ready: From Idea to Practice, a 10-page guide for healers and practitioners.\nDownload: ${PDF}\n\nFree discovery call: https://milabrown.pro/?service=8#book\nCoaching and mentorship: https://milabrown.pro/coaching/\n\nThis guide is general business education and does not guarantee income or client numbers.\n\nWith warmth, Mila`,
+        text: `${name ? `Hello ${name}!` : "Hello!"}\n\nYour guide is ready: From Idea to Practice, a 10-page guide for healers and practitioners.\nDownload: ${PDF}\n\nBonus: AI for Your Practice, a 10-page booklet on AI tools for your business and what they cost.\nDownload: ${BONUS}\n\nFree discovery call: https://milabrown.pro/?service=8#book\nCoaching and mentorship: https://milabrown.pro/coaching/\n\nThis guide is general business education and does not guarantee income or client numbers.\n\nWith warmth, Mila`,
       }),
     });
     if (!r.ok) return json({ error: "send_failed" }, 502);
