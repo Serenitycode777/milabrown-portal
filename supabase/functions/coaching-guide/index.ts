@@ -89,6 +89,18 @@ Deno.serve(async (req) => {
 
     const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
     if (limited("ip:" + ip, 5, 10 * 60e3) || limited("em:" + email, 3, 60 * 60e3)) return json({ error: "too_many" }, 429);
+    // Coaching request: visitor ticked areas of interest. Saved to Requests only (no email).
+    if (body.kind === "interest") {
+      const picks = (Array.isArray(body.interests) ? body.interests : []).map((x: unknown) => String(x).slice(0, 60)).slice(0, 8);
+      if (!picks.length) return json({ error: "bad_request" }, 400);
+      const msg = String(body.message ?? "").slice(0, 600).trim();
+      const goal = `${body.lang === "ru" ? "[RU] " : ""}Interested in: ${picks.join(", ")}${msg ? `\n\n${msg}` : ""}`;
+      const sbi = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      const { error } = await sbi.from("inquiries").insert({ name: name || email, email, format: "Coaching request", goal });
+      if (error) return json({ error: "server" }, 500);
+      return json({ ok: true });
+    }
+
     const key = Deno.env.get("RESEND_API_KEY");
     if (!key) return json({ error: "not_configured" }, 500);
 
