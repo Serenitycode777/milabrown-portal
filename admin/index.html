@@ -12,6 +12,14 @@
 <link rel="icon" type="image/png" sizes="64x64" href="/icon-64.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="../sanctuary.css">
+<style>
+.home-hero{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.home-hero>div{flex:1;min-width:0}
+.home-sign{width:clamp(110px,16vw,200px);height:auto;mix-blend-mode:multiply;flex:none;margin:-8px 0 4px;animation:signFloat 9s ease-in-out infinite}
+@keyframes signFloat{50%{transform:translateY(-6px) rotate(2deg)}}
+@media (prefers-reduced-motion:reduce){.home-sign{animation:none}}
+@media (max-width:560px){.home-sign{width:96px}}
+</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="../common.js"></script>
 <script src="../mb-book.js"></script>
@@ -1074,7 +1082,7 @@
     const stats = `<div class="stat-row">${card("clients", cl, "Clients", "all together")}${card("library", DB.library_items.length, "Documents in Library")}${card("booking", up, "Booked sessions coming", "from Mindbody")}${card("blog", DB.articles.length, "Articles in Blog", DB.articles.filter((r) => r.published).length + " visible")}${card("shop", DB.products.length, "Items in Shop", DB.products.filter((r) => r.published).length + " visible")}${card("retreats", DB.retreats.length, "Events", evUp + " upcoming")}</div>`;
     const links = `<div class="actions" style="margin:0 0 12px"><button class="btn${linksOpen ? "" : " ghost"}" type="button" data-mylinks aria-expanded="${linksOpen}">MY LINKS ${linksOpen ? "▲" : "▼"}</button></div>` +
       (linksOpen ? MY_LINKS.map(([g, items]) => `<div class="panel"><h3>${esc(g)}</h3><div class="list">${items.map(([l, sub, u]) => `<div class="item"><div><b>${esc(l)}</b> <span class="muted small">${esc(sub)}</span></div><div class="actions" style="margin:0;flex:none"><a class="btn ghost sm" href="${esc(u)}" target="_blank" rel="noopener">Open</a></div></div>`).join("")}</div></div>`).join("") : "");
-    return head("Overview", "Home", "Everything at a glance. Tap a number to open that section.") + stats + links;
+    return `<div class="home-hero"><div>${head("Overview", "Home", "Everything at a glance. Tap a number to open that section.")}</div><img class="home-sign" src="merkaba.webp" width="256" height="280" alt="" aria-hidden="true"></div>` + stats + links;
   }
   function vRetreats() {
     return head("Events", "Events", "Clients see published events under Retreats → Upcoming.") + formHtml("retreats", editing.retreats ? "Edit event" : "Add an event", editing.retreats) +
